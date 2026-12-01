@@ -58,7 +58,7 @@ function render() {
 
 async function poll() {
   try {
-    const response = await fetch('/api/leaderboard', { cache: 'no-store' });
+    const response = await fetch('./leaderboard.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('读取失败');
     current = await response.json();
     render();
@@ -79,4 +79,4 @@ document.getElementById('share-button').addEventListener('click', async event =>
 });
 
 void poll();
-setInterval(poll, 10_000);
+setInterval(poll, 60_000);

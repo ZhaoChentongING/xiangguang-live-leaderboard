@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check app.js"
+    "check": "node --check server.mjs && node --check app.js && node --check scripts/build-static.mjs"
   }
 }

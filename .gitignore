@@ -1,3 +1,4 @@
 node_modules/
 leaderboard-cache.json
 tunnel-runner.mjs
+public/

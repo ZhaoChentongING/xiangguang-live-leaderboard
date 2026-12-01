@@ -203,7 +203,7 @@ createServer(async (request, response) => {
     return;
   }
   const pathname = new URL(request.url, 'http://localhost').pathname;
-  if (pathname === '/api/leaderboard') {
+  if (pathname === '/api/leaderboard' || pathname === '/leaderboard.json') {
     response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(publicState()));
     return;
