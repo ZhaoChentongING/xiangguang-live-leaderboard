@@ -53,6 +53,9 @@ function render() {
     : current.estimateCycleAt ? `${time(current.estimateCycleAt)} 完成` : '准备计算';
   const error = current.errors?.[0];
   document.getElementById('status-text').textContent = error || (current.updatedAt ? '榜单已连接' : '正在连接榜单');
+  document.getElementById('refresh-note').textContent = current.refreshIntervalMs === 30_000
+    ? '官方排名约每 30 秒更新 · 贡献合计逐项计算'
+    : '云端约每 5 分钟更新 · 页面每 30 秒检查';
   renderRows();
 }
 
@@ -79,4 +82,4 @@ document.getElementById('share-button').addEventListener('click', async event =>
 });
 
 void poll();
-setInterval(poll, 60_000);
+setInterval(poll, 30_000);

@@ -89,6 +89,7 @@ async function worker() {
 await Promise.all(Array.from({ length: 3 }, () => worker()));
 
 const result = {
+  refreshIntervalMs: 300_000,
   updatedAt,
   estimateCycleAt: new Date().toISOString(),
   cycle: { running: false, done, total: hidden.length },

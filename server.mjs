@@ -177,6 +177,7 @@ async function contributionLoop() {
 
 function publicState() {
   return {
+    refreshIntervalMs: officialIntervalMs,
     updatedAt: state.officialUpdatedAt,
     estimateCycleAt: state.estimateCycleAt,
     cycle: state.cycle,
