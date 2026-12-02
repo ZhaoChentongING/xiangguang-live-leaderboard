@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareWithFocus } from '../comparison.js';
+import { compareWithFocus, referenceOrderingConflicts } from '../comparison.js';
 import { toPublicRows } from '../data-source.mjs';
 
 const contribution = value => ({ value, complete: true, updatedAt: '2026-12-02T00:00:00Z' });
@@ -59,4 +59,33 @@ test('identifies the focus account by ID after renaming and limits output to top
   assert.equal(rows.length, 2);
   assert.equal(rows[0].isFocus, false);
   assert.equal(rows[1].isFocus, true);
+});
+
+test('flags the reported rank 7/8 reference inversion without reordering official ranks', () => {
+  const rows = [
+    { rank: 7, name: '徐来', officialScore: null, contribution: contribution(83827.66) },
+    { rank: 8, name: '六月', officialScore: null, contribution: contribution(97239.95) },
+  ];
+  assert.deepEqual(referenceOrderingConflicts(rows), [{ higherRank: 7, lowerRank: 8 }]);
+  assert.deepEqual(rows.map(row => row.rank), [7, 8]);
+});
+
+test('completed public pagination still yields an estimated focus gap', () => {
+  const rows = [
+    { rank: 1, officialScore: null, contribution: contribution(120) },
+    { rank: 2, isFocus: true, officialScore: null, contribution: contribution(100) },
+  ];
+  const comparison = compareWithFocus(rows).comparisons[0];
+  assert.equal(comparison.incomplete, false);
+  assert.equal(comparison.estimated, true);
+  assert.equal(comparison.difference, 20);
+});
+
+test('cached public sums never claim to be verified official totals', () => {
+  const rows = toPublicRows([
+    { rank: 1, member: '123', officialScore: null },
+  ], { '123': { value: 100, count: 2002, complete: true } });
+  assert.equal(rows[0].contribution.complete, true);
+  assert.equal(rows[0].contribution.totalVerified, false);
+  assert.equal(rows[0].contribution.possibleVisibilityLimit, true);
 });

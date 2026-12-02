@@ -1,4 +1,4 @@
-import { compareWithFocus, displayScore, isFocus } from './comparison.js';
+import { compareWithFocus, displayScore, isFocus, referenceOrderingConflicts } from './comparison.js';
 import { formatRmb } from './money.js';
 
 const rowsNode = document.getElementById('rows');
@@ -36,9 +36,13 @@ function renderRows() {
     const isOfficial = row.officialScore !== null;
     const value = isOfficial ? row.officialScore : row.contribution?.value;
     const score = make('div', 'score');
-    score.append(make('strong', '', value === undefined ? '计算中…' : formatRmb(value)));
-    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数折算' : '贡献合计折算'));
-    if (value !== undefined) score.append(make('small', 'source-score', `原始声浪值 ${number(value)}`));
+    score.append(make('strong', '', value === undefined ? '计算中…' : `${isOfficial ? '' : '约 '}${formatRmb(value)}`));
+    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数折算' : '公开合计参考'));
+    if (value !== undefined) {
+      const count = !isOfficial && row.contribution?.count ? ` · 可见 ${row.contribution.count} 人` : '';
+      score.append(make('small', 'source-score', `${isOfficial ? '官方声浪值' : '公开贡献合计'} ${number(value)}${count}`));
+    }
+    if (!isOfficial) score.append(make('small', 'source-warning', `官方总声浪值隐藏，仅显示 ${row.display || '未公开'}`));
     if (!isOfficial && row.contribution?.updatedAt) {
       const suffix = row.contribution.complete ? '' : ' · 数据波动';
       score.append(make('small', '', `${time(row.contribution.updatedAt)} 更新${suffix}`));
@@ -68,13 +72,14 @@ function renderFocus() {
   const value = displayScore(target);
   document.getElementById('focus-heading').textContent = target.name;
   document.getElementById('focus-rank').textContent = `第 ${target.rank} 名`;
-  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : formatRmb(value);
-  document.getElementById('focus-score-label').textContent = official ? '官方分数折算（元）' : '贡献合计折算（元）';
-  document.getElementById('focus-source').textContent = value === undefined ? '' : `原始声浪值 ${number(value)}`;
+  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : `${official ? '' : '约 '}${formatRmb(value)}`;
+  document.getElementById('focus-score-label').textContent = official ? '官方分数折算（元）' : '公开合计参考（元）';
+  document.getElementById('focus-source').textContent = value === undefined ? '' : `${official ? '官方声浪值' : '公开贡献合计'} ${number(value)}`;
   document.getElementById('focus-updated').textContent = time(official ? current.updatedAt : target.contribution?.updatedAt);
   state.textContent = comparisons.length
     ? `当前有 ${comparisons.length} 位主播排在尹妹前面。`
     : '尹妹当前排名第一，前方没有主播。';
+  if (comparisons.some(item => item.estimated)) state.textContent += ' 参考差额来自公开列表，官方排名分差未知。';
   if (target.contribution?.error && !official) state.textContent += ' 尹妹贡献合计刷新失败，显示上次结果。';
   for (const comparison of comparisons) {
     const { row, basis, difference, incomplete } = comparison;
@@ -83,9 +88,9 @@ function renderFocus() {
     const anchor = make('td', 'gap-anchor');
     anchor.append(make('span', '', row.name));
     const timestamps = basis === 'official' ? time(current.updatedAt) : `${time(row.contribution?.updatedAt)} / ${time(target.contribution?.updatedAt)}`;
-    anchor.append(make('small', '', `${basis === 'official' ? '官方分数折算' : '贡献合计折算'} · ${timestamps}`));
+    anchor.append(make('small', '', `${basis === 'official' ? '官方分数折算' : '公开合计参考'} · ${timestamps}`));
     const gap = make('td', `gap-value${difference !== null && difference < 0 ? ' gap-negative' : ''}`);
-    const signedValue = difference === null ? '等待计算' : formatRmb(difference, true);
+    const signedValue = difference === null ? '等待计算' : `${comparison.estimated ? '约 ' : ''}${formatRmb(difference, true)}`;
     gap.append(make('strong', '', signedValue));
     if (incomplete && difference !== null) gap.append(make('small', '', '采集有波动'));
     tr.append(anchor, gap);
@@ -108,6 +113,12 @@ function render() {
   document.getElementById('refresh-note').textContent = current.refreshIntervalMs === 60_000
     ? '官方排名每分钟更新 · 贡献合计每分钟发起一轮，耗时以各项时间为准'
     : '云端约每 5 分钟更新 · 页面每分钟检查';
+  const conflicts = referenceOrderingConflicts(current.rows);
+  const warning = document.getElementById('rank-warning');
+  warning.hidden = conflicts.length === 0;
+  warning.textContent = conflicts.length
+    ? '当前公开合计金额的大小顺序与官方排名不同。官方总分被隐藏，公开列表可能不完整，参考金额不能用于验证或重排官方名次。'
+    : '';
   renderFocus();
   renderRows();
 }

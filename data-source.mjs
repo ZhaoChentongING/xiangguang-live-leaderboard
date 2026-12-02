@@ -76,7 +76,10 @@ export async function sumContributors(member) {
     count: seen.size,
     pages,
     duplicates,
+    // Paging through the public list cannot establish the hidden official total.
     complete: !more && duplicates === 0,
+    totalVerified: false,
+    possibleVisibilityLimit: seen.size >= 2000,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -85,6 +88,10 @@ export function toPublicRows(rankings, estimates) {
   return rankings.filter(item => item.rank <= TOP_COUNT).map(({ member, ...item }) => ({
     ...item,
     isFocus: member === FOCUS_MEMBER,
-    contribution: estimates[member] || null,
+    contribution: estimates[member] ? {
+      ...estimates[member],
+      totalVerified: false,
+      possibleVisibilityLimit: estimates[member].count >= 2000,
+    } : null,
   }));
 }
