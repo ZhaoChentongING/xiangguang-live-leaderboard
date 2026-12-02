@@ -3,6 +3,6 @@ services:
     name: xiangguang-live-leaderboard
     runtime: node
     plan: free
-    buildCommand: npm run check
+    buildCommand: npm run check && npm test
     startCommand: npm start
     healthCheckPath: /api/leaderboard

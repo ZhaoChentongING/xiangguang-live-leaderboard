@@ -1,3 +1,5 @@
+import { compareWithFocus, displayScore, isFocus } from './comparison.js';
+
 const rowsNode = document.getElementById('rows');
 const searchNode = document.getElementById('search');
 let current = { rows: [], updatedAt: null, cycle: { running: false, done: 0, total: 0 } };
@@ -13,8 +15,8 @@ function make(tag, className, value) {
 }
 
 function renderRows() {
-  const query = searchNode.value.trim().toLowerCase();
-  const rows = current.rows.filter(row => row.name.toLowerCase().includes(query));
+  const query = searchNode.value.trim().normalize('NFKC').toLowerCase();
+  const rows = current.rows.filter(row => row.rank <= 20 && row.name.normalize('NFKC').toLowerCase().includes(query));
   rowsNode.replaceChildren();
   if (!rows.length) {
     rowsNode.append(make('p', 'empty', current.rows.length ? '没有找到这位主播' : '正在加载榜单…'));
@@ -23,10 +25,12 @@ function renderRows() {
   const fragment = document.createDocumentFragment();
   for (const row of rows) {
     const card = make('article', `rank-row ${row.rank <= 3 ? `top top-${row.rank}` : ''}`);
+    if (isFocus(row)) card.classList.add('focus-row');
     const rank = make('div', 'rank', row.rank <= 3 ? `0${row.rank}` : String(row.rank).padStart(2, '0'));
     const name = make('div', 'anchor-name', row.name);
     const info = make('div', 'anchor-info');
     info.append(name);
+    if (isFocus(row)) info.append(make('span', 'focus-row-label', '特别关注'));
 
     const isOfficial = row.officialScore !== null;
     const value = isOfficial ? row.officialScore : row.contribution?.value;
@@ -43,6 +47,48 @@ function renderRows() {
   rowsNode.append(fragment);
 }
 
+function renderFocus() {
+  const { target, comparisons } = compareWithFocus(current.rows);
+  const gaps = document.getElementById('focus-gaps');
+  const state = document.getElementById('focus-state');
+  gaps.replaceChildren();
+  if (!target) {
+    document.getElementById('focus-heading').textContent = '𝑇.尹妹';
+    document.getElementById('focus-rank').textContent = '—';
+    document.getElementById('focus-score').textContent = '—';
+    document.getElementById('focus-score-label').textContent = '当前分数';
+    document.getElementById('focus-updated').textContent = '—';
+    state.textContent = current.rows.length ? '尹妹当前未在前 20 名，暂时没有可比较数据。' : '等待榜单数据…';
+    return;
+  }
+  const official = target.officialScore !== null && Number.isFinite(target.officialScore);
+  const value = displayScore(target);
+  document.getElementById('focus-heading').textContent = target.name;
+  document.getElementById('focus-rank').textContent = `第 ${target.rank} 名`;
+  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : number(value);
+  document.getElementById('focus-score-label').textContent = official ? '官方分数' : '贡献合计';
+  document.getElementById('focus-updated').textContent = time(official ? current.updatedAt : target.contribution?.updatedAt);
+  state.textContent = comparisons.length
+    ? `当前有 ${comparisons.length} 位主播排在尹妹前面。`
+    : '尹妹当前排名第一，前方没有主播。';
+  if (target.contribution?.error && !official) state.textContent += ' 尹妹贡献合计刷新失败，显示上次结果。';
+  for (const comparison of comparisons) {
+    const { row, basis, difference, incomplete } = comparison;
+    const tr = make('tr');
+    tr.append(make('td', 'gap-rank', String(row.rank).padStart(2, '0')));
+    const anchor = make('td', 'gap-anchor');
+    anchor.append(make('span', '', row.name));
+    const timestamps = basis === 'official' ? time(current.updatedAt) : `${time(row.contribution?.updatedAt)} / ${time(target.contribution?.updatedAt)}`;
+    anchor.append(make('small', '', `${basis === 'official' ? '官方分数' : '贡献合计'} · ${timestamps}`));
+    const gap = make('td', `gap-value${difference !== null && difference < 0 ? ' gap-negative' : ''}`);
+    const signedValue = difference === null ? '等待计算' : `${difference > 0 ? '+' : difference < 0 ? '−' : ''}${number(Math.abs(difference))}`;
+    gap.append(make('strong', '', signedValue));
+    if (incomplete && difference !== null) gap.append(make('small', '', '采集有波动'));
+    tr.append(anchor, gap);
+    gaps.append(tr);
+  }
+}
+
 function render() {
   document.getElementById('rank-updated').textContent = time(current.updatedAt);
   document.getElementById('total-count').textContent = String(current.rows.length || '—');
@@ -52,16 +98,19 @@ function render() {
     ? `${current.cycle.done} / ${current.cycle.total} 位已更新`
     : current.estimateCycleAt ? `${time(current.estimateCycleAt)} 完成` : '准备计算';
   const error = current.errors?.[0];
-  document.getElementById('status-text').textContent = error || (current.updatedAt ? '榜单已连接' : '正在连接榜单');
-  document.getElementById('refresh-note').textContent = current.refreshIntervalMs === 30_000
-    ? '官方排名约每 30 秒更新 · 贡献合计逐项计算'
-    : '云端约每 5 分钟更新 · 页面每 30 秒检查';
+  const age = current.updatedAt ? Date.now() - new Date(current.updatedAt).getTime() : 0;
+  const stale = age > Math.max(180_000, 2 * (current.refreshIntervalMs || 300_000));
+  document.getElementById('status-text').textContent = error || (stale ? '数据暂未刷新，请留意更新时间' : current.updatedAt ? '榜单已连接' : '正在连接榜单');
+  document.getElementById('refresh-note').textContent = current.refreshIntervalMs === 60_000
+    ? '官方排名每分钟更新 · 贡献合计每分钟发起一轮，耗时以各项时间为准'
+    : '云端约每 5 分钟更新 · 页面每分钟检查';
+  renderFocus();
   renderRows();
 }
 
 async function poll() {
   try {
-    const response = await fetch('./leaderboard.json', { cache: 'no-store' });
+    const response = await fetch(`./leaderboard.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!response.ok) throw new Error('读取失败');
     current = await response.json();
     render();
@@ -82,4 +131,4 @@ document.getElementById('share-button').addEventListener('click', async event =>
 });
 
 void poll();
-setInterval(poll, 30_000);
+setInterval(poll, 60_000);

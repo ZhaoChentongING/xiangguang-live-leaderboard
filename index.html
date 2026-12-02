@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#16110e">
-  <meta name="description" content="向光加冕活动榜单：官方排名与贡献者分数合计自动更新。">
+  <meta name="description" content="向光加冕前 20 名榜单，关注尹妹的排名、分数及与前方主播的差值。">
   <title>向光加冕 · 榜单追踪</title>
   <link rel="stylesheet" href="./style.css">
-  <script src="./app.js" defer></script>
+  <script src="./app.js" type="module"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -21,8 +21,8 @@
     <main>
       <section class="hero">
         <p class="eyebrow">听潮阁 · 2026 嘉年华</p>
-        <h1>每一束光，<em>都有回响。</em></h1>
-        <p class="hero-copy">官方排名持续更新。超过 1 万而被隐藏的声浪值，显示公开贡献者分数的合计。</p>
+        <h1>追光前二十，<em>关注尹妹。</em></h1>
+        <p class="hero-copy">关注前 20 名的变化，单独追踪尹妹与前方主播的差值。隐藏分数以公开贡献合计显示。</p>
         <div class="hero-meta">
           <div><span>榜单更新</span><strong id="rank-updated">等待数据</strong></div>
           <div><span>贡献计算</span><strong id="estimate-status">等待开始</strong></div>
@@ -30,8 +30,25 @@
         </div>
       </section>
 
+      <section class="focus-panel" aria-labelledby="focus-heading">
+        <div class="focus-header"><div><p class="eyebrow">特别关注 · 尹妹</p><h2 id="focus-heading">𝑇.尹妹</h2></div><span class="focus-badge">持续关注</span></div>
+        <div class="focus-metrics">
+          <div><span>官方排名</span><strong id="focus-rank">—</strong></div>
+          <div><span id="focus-score-label">当前分数</span><strong id="focus-score">—</strong></div>
+          <div><span>分数更新时间</span><strong id="focus-updated">等待数据</strong></div>
+        </div>
+        <p class="focus-state" id="focus-state">正在查找尹妹的排名…</p>
+        <div class="gap-table-wrap">
+          <table class="gap-table" aria-label="尹妹与排名在前主播的分数差值">
+            <thead><tr><th scope="col">排名</th><th scope="col">主播</th><th scope="col">对方 − 尹妹</th></tr></thead>
+            <tbody id="focus-gaps"></tbody>
+          </table>
+        </div>
+        <p class="focus-note">差值按同一口径计算：正值表示对方数值较高，负值表示尹妹数值较高。贡献合计与官方声浪值可能不同，采集时间也可能不同；排名以官方为准。</p>
+      </section>
+
       <section class="summary" aria-label="榜单概况">
-        <div><span>当前上榜</span><strong id="total-count">—</strong><small>位主播</small></div>
+        <div><span>当前展示 · 前 20 名</span><strong id="total-count">—</strong><small>位主播</small></div>
         <div><span>官方可见分数</span><strong id="direct-count">—</strong><small>位主播</small></div>
         <div><span>贡献合计已计算</span><strong id="estimated-count">—</strong><small>位主播</small></div>
       </section>
@@ -40,7 +57,7 @@
         <div class="board-header">
           <div>
             <p class="eyebrow">LIVE RANKING</p>
-            <h2 id="board-title">实时榜单</h2>
+            <h2 id="board-title">前 20 名榜单</h2>
           </div>
           <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索主播" autocomplete="off" aria-label="搜索主播"></label>
         </div>

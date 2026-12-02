@@ -2,16 +2,14 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { delay, fetchRankings, sumContributors, toPublicRows, TOP_COUNT, REFRESH_INTERVAL_MS, FOCUS_MEMBER } from './data-source.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const base = 'https://webcast.amemv.com/magic/api/v4/MjQ3ODgxNjM0ODQ3/ranklist/MjQ3ODgxNjM0ODQ0/';
 const port = Number(process.env.PORT || process.env.LEADERBOARD_PORT || 4173);
 const host = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
-const officialIntervalMs = 30_000;
-const contributionPauseMs = 90_000;
-const pageSize = 200;
-const workers = 3;
-const cachePath = path.join(root, 'leaderboard-cache.json');
+const officialIntervalMs = REFRESH_INTERVAL_MS;
+const workers = 4;
+const cachePath = process.env.LEADERBOARD_CACHE_PATH || path.join(root, 'leaderboard-cache.json');
 
 const state = {
   rankings: [],
@@ -22,37 +20,10 @@ const state = {
   errors: [],
 };
 
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-async function fetchData(endpoint) {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await fetch(base + endpoint, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(15_000),
-      });
-      const body = await response.json();
-      if (!response.ok || (body.statusCode ?? body.status_code) !== 0) {
-        throw new Error(`${response.status}: ${body.message ?? 'request failed'}`);
-      }
-      return JSON.parse(body.data || '{}');
-    } catch (error) {
-      if (attempt === 3) throw error;
-      await delay(600 * attempt);
-    }
-  }
-}
-
-function toCents(value) {
-  return Math.round(Number(value || 0) * 100);
-}
-
 async function loadCache() {
   try {
     const old = JSON.parse(await readFile(cachePath, 'utf8'));
-    state.rankings = old.rankings || [];
+    state.rankings = (old.rankings || []).filter(item => item.rank <= TOP_COUNT);
     state.estimates = old.estimates || {};
     state.officialUpdatedAt = old.officialUpdatedAt || null;
     state.estimateCycleAt = old.estimateCycleAt || null;
@@ -80,16 +51,7 @@ async function refreshOfficial() {
   if (officialLoading) return;
   officialLoading = true;
   try {
-    const pages = await Promise.all([1, 2].map(page => fetchData(
-      `list?page_num=${page}&page_size=50&contributor_count=3&guest_count=1&aid=1128`,
-    )));
-    state.rankings = pages.flatMap(data => data.rank_list || []).map(item => ({
-      rank: item.rank_info.rank,
-      name: item.rank_info.element_info.nick_name,
-      member: item.rank_info.member,
-      officialScore: item.extra?.blurInfo?.score_show?.blur_type === 2 ? null : item.rank_info.score,
-      display: item.extra?.blurInfo?.score_show?.blur_score || '',
-    })).sort((a, b) => a.rank - b.rank);
+    state.rankings = await fetchRankings();
     state.officialUpdatedAt = new Date().toISOString();
     state.errors = [];
     await saveCache();
@@ -102,42 +64,16 @@ async function refreshOfficial() {
   }
 }
 
-async function sumContributors(member) {
-  let cents = 0;
-  let pages = 0;
-  let count = 0;
-  let duplicates = 0;
-  let more = true;
-  const seen = new Set();
-  while (more && pages < 100) {
-    const data = await fetchData(
-      `contributor_list?page_num=${++pages}&page_size=${pageSize}&member=${encodeURIComponent(member)}`,
-    );
-    const list = data.rank_list || [];
-    for (const item of list) {
-      const contributor = item.rank_info?.member;
-      if (seen.has(contributor)) {
-        duplicates++;
-        continue;
-      }
-      seen.add(contributor);
-      cents += toCents(item.rank_info?.score);
-      count++;
-    }
-    more = Boolean(data.has_more);
-    if (more && list.length === 0) throw new Error('贡献者分页返回空结果');
-  }
-  return { value: cents / 100, count, pages, duplicates, complete: !more && duplicates === 0, updatedAt: new Date().toISOString() };
-}
-
 async function refreshContributions() {
-  const hidden = state.rankings.filter(item => item.officialScore === null);
-  if (!hidden.length) return;
-  state.cycle = { running: true, done: 0, total: hidden.length };
+  const tracked = [...state.rankings].sort((a, b) =>
+    Number(b.member === FOCUS_MEMBER) - Number(a.member === FOCUS_MEMBER) || a.rank - b.rank,
+  );
+  if (!tracked.length) return;
+  state.cycle = { running: true, done: 0, total: tracked.length };
   let cursor = 0;
   async function worker() {
-    while (cursor < hidden.length) {
-      const item = hidden[cursor++];
+    while (cursor < tracked.length) {
+      const item = tracked[cursor++];
       try {
         const estimate = await sumContributors(item.member);
         state.estimates[item.member] = estimate;
@@ -164,6 +100,7 @@ async function refreshContributions() {
 
 async function contributionLoop() {
   while (true) {
+    const cycleStarted = Date.now();
     if (!state.rankings.length) await refreshOfficial();
     try {
       await refreshContributions();
@@ -171,7 +108,7 @@ async function contributionLoop() {
       console.error('Contribution cycle failed:', error.message);
       state.cycle.running = false;
     }
-    await delay(contributionPauseMs);
+    await delay(Math.max(1_000, REFRESH_INTERVAL_MS - (Date.now() - cycleStarted)));
   }
 }
 
@@ -182,13 +119,7 @@ function publicState() {
     estimateCycleAt: state.estimateCycleAt,
     cycle: state.cycle,
     errors: state.errors,
-    rows: state.rankings.map(({ rank, name, member, officialScore, display }) => ({
-      rank,
-      name,
-      officialScore,
-      display,
-      contribution: officialScore === null ? state.estimates[member] || null : null,
-    })),
+    rows: toPublicRows(state.rankings, state.estimates),
   };
 }
 
@@ -196,6 +127,7 @@ const assets = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/comparison.js': ['comparison.js', 'text/javascript; charset=utf-8'],
 };
 
 createServer(async (request, response) => {
