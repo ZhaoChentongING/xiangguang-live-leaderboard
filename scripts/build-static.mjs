@@ -38,7 +38,7 @@ const result = {
 };
 
 await mkdir(output, { recursive: true });
-await Promise.all(['index.html', 'style.css', 'app.js', 'comparison.js'].map(file =>
+await Promise.all(['index.html', 'style.css', 'app.js', 'comparison.js', 'money.js'].map(file =>
   copyFile(path.join(root, file), path.join(output, file)),
 ));
 await writeFile(path.join(output, 'leaderboard.json'), JSON.stringify(result), 'utf8');

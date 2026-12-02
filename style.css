@@ -43,3 +43,14 @@
   .gap-value strong{font-size:15px}
   .gap-anchor small{font-size:9px}
 }
+.score{display:grid;grid-template-columns:auto auto;gap:5px 12px}
+.score small{grid-column:1/-1}
+.focus-metrics small{display:block;font-size:10px;color:#aa9578;margin-top:8px;line-height:1.6}
+.method a{color:#e6c78d}
+@media(max-width:720px){
+  .score{display:block}
+  .focus-metrics{grid-template-columns:.8fr 1.5fr 1fr}
+  #focus-score{font-size:16px;white-space:nowrap}
+  .gap-table th:last-child{width:132px}
+  .gap-value strong{font-size:13px}
+}

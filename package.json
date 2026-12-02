@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check app.js && node --check comparison.js && node --check data-source.mjs && node --check scripts/build-static.mjs",
-    "test": "node tests/comparison.test.mjs"
+    "check": "node --check server.mjs && node --check app.js && node --check comparison.js && node --check money.js && node --check data-source.mjs && node --check scripts/build-static.mjs",
+    "test": "node tests/comparison.test.mjs && node tests/money.test.mjs"
   }
 }

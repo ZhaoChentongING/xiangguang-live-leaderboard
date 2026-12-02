@@ -1,4 +1,5 @@
 import { compareWithFocus, displayScore, isFocus } from './comparison.js';
+import { formatRmb } from './money.js';
 
 const rowsNode = document.getElementById('rows');
 const searchNode = document.getElementById('search');
@@ -35,8 +36,9 @@ function renderRows() {
     const isOfficial = row.officialScore !== null;
     const value = isOfficial ? row.officialScore : row.contribution?.value;
     const score = make('div', 'score');
-    score.append(make('strong', '', value === undefined ? '计算中…' : number(value)));
-    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数' : '贡献合计'));
+    score.append(make('strong', '', value === undefined ? '计算中…' : formatRmb(value)));
+    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数折算' : '贡献合计折算'));
+    if (value !== undefined) score.append(make('small', 'source-score', `原始声浪值 ${number(value)}`));
     if (!isOfficial && row.contribution?.updatedAt) {
       const suffix = row.contribution.complete ? '' : ' · 数据波动';
       score.append(make('small', '', `${time(row.contribution.updatedAt)} 更新${suffix}`));
@@ -56,7 +58,8 @@ function renderFocus() {
     document.getElementById('focus-heading').textContent = '𝑇.尹妹';
     document.getElementById('focus-rank').textContent = '—';
     document.getElementById('focus-score').textContent = '—';
-    document.getElementById('focus-score-label').textContent = '当前分数';
+    document.getElementById('focus-score-label').textContent = '人民币等值（估算）';
+    document.getElementById('focus-source').textContent = '';
     document.getElementById('focus-updated').textContent = '—';
     state.textContent = current.rows.length ? '尹妹当前未在前 20 名，暂时没有可比较数据。' : '等待榜单数据…';
     return;
@@ -65,8 +68,9 @@ function renderFocus() {
   const value = displayScore(target);
   document.getElementById('focus-heading').textContent = target.name;
   document.getElementById('focus-rank').textContent = `第 ${target.rank} 名`;
-  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : number(value);
-  document.getElementById('focus-score-label').textContent = official ? '官方分数' : '贡献合计';
+  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : formatRmb(value);
+  document.getElementById('focus-score-label').textContent = official ? '官方分数折算（元）' : '贡献合计折算（元）';
+  document.getElementById('focus-source').textContent = value === undefined ? '' : `原始声浪值 ${number(value)}`;
   document.getElementById('focus-updated').textContent = time(official ? current.updatedAt : target.contribution?.updatedAt);
   state.textContent = comparisons.length
     ? `当前有 ${comparisons.length} 位主播排在尹妹前面。`
@@ -79,9 +83,9 @@ function renderFocus() {
     const anchor = make('td', 'gap-anchor');
     anchor.append(make('span', '', row.name));
     const timestamps = basis === 'official' ? time(current.updatedAt) : `${time(row.contribution?.updatedAt)} / ${time(target.contribution?.updatedAt)}`;
-    anchor.append(make('small', '', `${basis === 'official' ? '官方分数' : '贡献合计'} · ${timestamps}`));
+    anchor.append(make('small', '', `${basis === 'official' ? '官方分数折算' : '贡献合计折算'} · ${timestamps}`));
     const gap = make('td', `gap-value${difference !== null && difference < 0 ? ' gap-negative' : ''}`);
-    const signedValue = difference === null ? '等待计算' : `${difference > 0 ? '+' : difference < 0 ? '−' : ''}${number(Math.abs(difference))}`;
+    const signedValue = difference === null ? '等待计算' : formatRmb(difference, true);
     gap.append(make('strong', '', signedValue));
     if (incomplete && difference !== null) gap.append(make('small', '', '采集有波动'));
     tr.append(anchor, gap);

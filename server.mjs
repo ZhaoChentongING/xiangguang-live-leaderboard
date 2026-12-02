@@ -128,6 +128,7 @@ const assets = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/comparison.js': ['comparison.js', 'text/javascript; charset=utf-8'],
+  '/money.js': ['money.js', 'text/javascript; charset=utf-8'],
 };
 
 createServer(async (request, response) => {
