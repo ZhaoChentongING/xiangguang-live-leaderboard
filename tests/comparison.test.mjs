@@ -89,3 +89,48 @@ test('cached public sums never claim to be verified official totals', () => {
   assert.equal(rows[0].contribution.totalVerified, false);
   assert.equal(rows[0].contribution.possibleVisibilityLimit, true);
 });
+
+test('selects the exact next official rank and computes focus minus next', () => {
+  const rows = [
+    { rank: 4, officialScore: null, contribution: contribution(100) },
+    { rank: 3, name: '六月', officialScore: null, contribution: contribution(163000.23) },
+    { rank: 1, officialScore: null, contribution: contribution(360678.67) },
+    { rank: 2, isFocus: true, officialScore: null, contribution: contribution(199269.99) },
+  ];
+  const result = compareWithFocus(rows);
+  assert.equal(result.nextComparison.row.rank, 3);
+  assert.equal(result.nextComparison.difference, 36269.76);
+  assert.equal(result.nextComparison.estimated, true);
+  assert.deepEqual(result.comparisons.map(item => item.row.rank), [1]);
+});
+
+test('preserves a negative gap when the next ranked account has a higher public sum', () => {
+  const next = compareWithFocus([
+    { rank: 1, isFocus: true, officialScore: null, contribution: contribution(90) },
+    { rank: 2, officialScore: null, contribution: contribution(100) },
+  ]).nextComparison;
+  assert.equal(next.difference, -10);
+  assert.equal(next.estimated, true);
+});
+
+test('next-rank comparisons keep one score basis and retain unknown values', () => {
+  const mixed = compareWithFocus([
+    { rank: 1, isFocus: true, officialScore: null, contribution: contribution(90) },
+    { rank: 2, officialScore: 80, contribution: contribution(85) },
+  ]).nextComparison;
+  assert.equal(mixed.basis, 'contribution');
+  assert.equal(mixed.difference, 5);
+  const missing = compareWithFocus([
+    { rank: 1, isFocus: true, officialScore: null, contribution: contribution(90) },
+    { rank: 2, officialScore: null, contribution: null },
+  ]).nextComparison;
+  assert.equal(missing.difference, null);
+});
+
+test('does not substitute a different rank when the immediate follower is missing', () => {
+  assert.equal(compareWithFocus([
+    { rank: 2, isFocus: true }, { rank: 4 },
+  ]).nextComparison, null);
+  assert.equal(compareWithFocus([{ rank: 20, isFocus: true }]).nextComparison, null);
+  assert.equal(compareWithFocus([{ rank: 1 }]).nextComparison, null);
+});

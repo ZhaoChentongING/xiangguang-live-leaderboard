@@ -25,22 +25,29 @@ export function referenceOrderingConflicts(rows) {
   return conflicts;
 }
 
+function comparePair(row, target, focusFirst = false) {
+  const official = available(row.officialScore) && available(target.officialScore);
+  const basis = official ? 'official' : 'contribution';
+  const otherValue = official ? row.officialScore : row.contribution?.value;
+  const targetValue = official ? target.officialScore : target.contribution?.value;
+  const difference = available(otherValue) && available(targetValue)
+    ? (focusFirst
+      ? Math.round(targetValue * 100) - Math.round(otherValue * 100)
+      : Math.round(otherValue * 100) - Math.round(targetValue * 100)) / 100
+    : null;
+  const incomplete = !official && (
+    row.contribution?.complete !== true || target.contribution?.complete !== true ||
+    Boolean(row.contribution?.error || target.contribution?.error)
+  );
+  return { row, basis, difference, incomplete, estimated: !official };
+}
+
 export function compareWithFocus(rows) {
   const target = rows.find(isFocus);
-  if (!target) return { target: null, comparisons: [] };
-  const comparisons = rows.filter(row => row.rank < target.rank).sort((a, b) => a.rank - b.rank).map(row => {
-    const official = available(row.officialScore) && available(target.officialScore);
-    const basis = official ? 'official' : 'contribution';
-    const otherValue = official ? row.officialScore : row.contribution?.value;
-    const targetValue = official ? target.officialScore : target.contribution?.value;
-    const difference = available(otherValue) && available(targetValue)
-      ? (Math.round(otherValue * 100) - Math.round(targetValue * 100)) / 100
-      : null;
-    const incomplete = !official && (
-      row.contribution?.complete !== true || target.contribution?.complete !== true ||
-      Boolean(row.contribution?.error || target.contribution?.error)
-    );
-    return { row, basis, difference, incomplete, estimated: !official };
-  });
-  return { target, comparisons };
+  if (!target) return { target: null, comparisons: [], nextComparison: null };
+  const comparisons = rows.filter(row => row.rank < target.rank)
+    .sort((a, b) => a.rank - b.rank).map(row => comparePair(row, target));
+  const nextRow = rows.find(row => row.rank === target.rank + 1);
+  const nextComparison = nextRow ? comparePair(nextRow, target, true) : null;
+  return { target, comparisons, nextComparison };
 }

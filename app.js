@@ -18,6 +18,7 @@ function make(tag, className, value) {
 function renderRows() {
   const query = searchNode.value.trim().normalize('NFKC').toLowerCase();
   const rows = current.rows.filter(row => row.rank <= 20 && row.name.normalize('NFKC').toLowerCase().includes(query));
+  const conflictedRanks = new Set(referenceOrderingConflicts(current.rows).map(item => item.higherRank));
   rowsNode.replaceChildren();
   if (!rows.length) {
     rowsNode.append(make('p', 'empty', current.rows.length ? '没有找到这位主播' : '正在加载榜单…'));
@@ -27,6 +28,7 @@ function renderRows() {
   for (const row of rows) {
     const card = make('article', `rank-row ${row.rank <= 3 ? `top top-${row.rank}` : ''}`);
     if (isFocus(row)) card.classList.add('focus-row');
+    if (conflictedRanks.has(row.rank)) card.classList.add('value-conflict');
     const rank = make('div', 'rank', row.rank <= 3 ? `0${row.rank}` : String(row.rank).padStart(2, '0'));
     const name = make('div', 'anchor-name', row.name);
     const info = make('div', 'anchor-info');
@@ -43,6 +45,7 @@ function renderRows() {
       score.append(make('small', 'source-score', `${isOfficial ? '官方声浪值' : '公开贡献合计'} ${number(value)}${count}`));
     }
     if (!isOfficial) score.append(make('small', 'source-warning', `官方总声浪值隐藏，仅显示 ${row.display || '未公开'}`));
+    if (conflictedRanks.has(row.rank)) score.append(make('small', 'source-warning conflict-note', '公开合计低于后位主播，官方总额待核实'));
     if (!isOfficial && row.contribution?.updatedAt) {
       const suffix = row.contribution.complete ? '' : ' · 数据波动';
       score.append(make('small', '', `${time(row.contribution.updatedAt)} 更新${suffix}`));
@@ -53,8 +56,32 @@ function renderRows() {
   rowsNode.append(fragment);
 }
 
+function renderNextGap(target, comparison) {
+  const name = document.getElementById('next-name');
+  const value = document.getElementById('next-difference');
+  const status = document.getElementById('next-state');
+  const updated = document.getElementById('next-updated');
+  updated.textContent = '';
+  if (!target || !comparison) {
+    name.textContent = !target ? '等待尹妹的排名数据' : target.rank === 20
+      ? '第 21 名不在当前前 20 名数据中' : '下一名的数据尚未返回';
+    value.textContent = '—';
+    status.textContent = '暂无法计算';
+    return;
+  }
+  const { row, difference, estimated, incomplete, basis } = comparison;
+  name.textContent = `官方第 ${row.rank} 名 · ${row.name}`;
+  value.textContent = difference === null ? '等待计算' : `${estimated ? '约 ' : ''}${formatRmb(difference, true)}`;
+  const label = estimated ? '公开合计' : '官方分数';
+  status.textContent = difference === null ? '双方可比较数据尚未齐全'
+    : `${label}${difference > 0 ? '高于下一名' : difference < 0 ? '低于下一名' : '相同'}${incomplete ? ' · 采集有波动' : ''}`;
+  updated.textContent = basis === 'official' ? `官方分数 · ${time(current.updatedAt)} 更新`
+    : `尹妹 ${time(target.contribution?.updatedAt)} · 对方 ${time(row.contribution?.updatedAt)}`;
+}
+
 function renderFocus() {
-  const { target, comparisons } = compareWithFocus(current.rows);
+  const { target, comparisons, nextComparison } = compareWithFocus(current.rows);
+  renderNextGap(target, nextComparison);
   const gaps = document.getElementById('focus-gaps');
   const state = document.getElementById('focus-state');
   gaps.replaceChildren();
@@ -79,7 +106,7 @@ function renderFocus() {
   state.textContent = comparisons.length
     ? `当前有 ${comparisons.length} 位主播排在尹妹前面。`
     : '尹妹当前排名第一，前方没有主播。';
-  if (comparisons.some(item => item.estimated)) state.textContent += ' 参考差额来自公开列表，官方排名分差未知。';
+  if (comparisons.some(item => item.estimated) || nextComparison?.estimated) state.textContent += ' 参考差额来自公开列表，官方排名分差未知。';
   if (target.contribution?.error && !official) state.textContent += ' 尹妹贡献合计刷新失败，显示上次结果。';
   for (const comparison of comparisons) {
     const { row, basis, difference, incomplete } = comparison;
