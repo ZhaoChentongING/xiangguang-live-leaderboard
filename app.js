@@ -65,33 +65,49 @@ function renderRows() {
   rowsNode.append(fragment);
 }
 
-function renderNextGap(target, comparison) {
-  const name = document.getElementById('next-name');
-  const value = document.getElementById('next-difference');
-  const status = document.getElementById('next-state');
-  const updated = document.getElementById('next-updated');
-  updated.textContent = '';
+function makeGapCard(target, comparison, next = false) {
+  const card = make('section','next-gap');
+  const content = make('div','next-gap-content');
+  const heading = make('h3','',next ? '与下一名的参考差额' : '与前方主播的参考差额');
+  heading.id = next ? 'next-gap-heading' : `ahead-gap-heading-${comparison.row.rank}`;
+  card.setAttribute('aria-labelledby',heading.id);
+  const name = make('p');
+  const updated = make('small');
+  const metric = make('div','next-gap-value');
+  const value = make('strong');
+  const status = make('span');
+  if (next) {
+    name.id = 'next-name'; updated.id = 'next-updated';
+    value.id = 'next-difference'; status.id = 'next-state';
+  }
+  content.append(heading,name,updated);
+  metric.append(value,status);
+  card.append(content,metric);
   if (!target || !comparison) {
     name.textContent = !target ? '等待尹妹的排名数据' : target.rank === 20
       ? '第 21 名不在当前前 20 名数据中' : '下一名的数据尚未返回';
     value.textContent = '—';
     status.textContent = '暂无法计算';
-    return;
+    return card;
   }
   const { row, difference, differenceRange, estimated, incomplete, basis } = comparison;
   name.textContent = `官方第 ${row.rank} 名 · ${row.name}`;
   value.textContent = difference === null ? '等待计算' : `${estimated ? '约 ' : ''}${amount(difference,basis,true)}`;
   const label = basisLabel(basis);
+  const relationship = next
+    ? difference > 0 ? '高于下一名' : difference < 0 ? '低于下一名' : '相同'
+    : difference > 0 ? '低于前方主播' : difference < 0 ? '高于前方主播' : '相同';
   status.textContent = difference === null ? '双方可比较数据尚未齐全'
-    : `${label}${difference > 0 ? '高于下一名' : difference < 0 ? '低于下一名' : '相同'}${incomplete ? ' · 采集有波动' : ''}`;
+    : `${label}${relationship}${incomplete ? ' · 采集有波动' : ''}`;
+  const sampledAt = row => basis === 'model' ? row.revenueEstimate?.updatedAt : row.contribution?.updatedAt;
   updated.textContent = basis === 'official' ? `官方分数 · ${time(current.updatedAt)} 更新`
-    : `尹妹 ${time(target.contribution?.updatedAt)} · 对方 ${time(row.contribution?.updatedAt)}`;
+    : `尹妹 ${time(sampledAt(target))} · 对方 ${time(sampledAt(row))}`;
   if (differenceRange) updated.textContent += ` · 候选差额 ${formatModelRmb(differenceRange.lower)}—${formatModelRmb(differenceRange.upper)}`;
+  return card;
 }
 
 function renderFocus() {
   const { target, comparisons, nextComparison } = compareWithFocus(current.rows);
-  renderNextGap(target, nextComparison);
   const gaps = document.getElementById('focus-gaps');
   const state = document.getElementById('focus-state');
   gaps.replaceChildren();
@@ -103,6 +119,7 @@ function renderFocus() {
     document.getElementById('focus-source').textContent = '';
     document.getElementById('focus-updated').textContent = '—';
     state.textContent = current.rows.length ? '尹妹当前未在前 20 名，暂时没有可比较数据。' : '等待榜单数据…';
+    gaps.append(makeGapCard(null,null,true));
     return;
   }
   const official = target.officialScore !== null && Number.isFinite(target.officialScore);
@@ -122,22 +139,8 @@ function renderFocus() {
   if (modeled) state.textContent += ' 差额同样采用模型估算，候选范围可能重叠。';
   else if (comparisons.some(item => item.estimated) || nextComparison?.estimated) state.textContent += ' 参考差额来自公开列表，官方排名分差未知。';
   if (target.contribution?.error && !official) state.textContent += ' 尹妹贡献合计刷新失败，显示上次结果。';
-  for (const comparison of comparisons) {
-    const { row, basis, difference, incomplete } = comparison;
-    const tr = make('tr');
-    tr.append(make('td', 'gap-rank', String(row.rank).padStart(2, '0')));
-    const anchor = make('td', 'gap-anchor');
-    anchor.append(make('span', '', row.name));
-    const timestamps = basis === 'official' ? time(current.updatedAt) : `${time(row.contribution?.updatedAt)} / ${time(target.contribution?.updatedAt)}`;
-    anchor.append(make('small', '', `${basisLabel(basis)} · ${timestamps}`));
-    const gap = make('td', `gap-value${difference !== null && difference < 0 ? ' gap-negative' : ''}`);
-    const signedValue = difference === null ? '等待计算' : `${comparison.estimated ? '约 ' : ''}${amount(difference,basis,true)}`;
-    gap.append(make('strong', '', signedValue));
-    if (comparison.differenceRange) gap.append(make('small','',`候选 ${formatModelRmb(comparison.differenceRange.lower)}—${formatModelRmb(comparison.differenceRange.upper)}`));
-    if (incomplete && difference !== null) gap.append(make('small', '', '采集有波动'));
-    tr.append(anchor, gap);
-    gaps.append(tr);
-  }
+  for (const comparison of comparisons) gaps.append(makeGapCard(target,comparison));
+  gaps.append(makeGapCard(target,nextComparison,true));
 }
 
 function render() {

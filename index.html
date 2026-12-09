@@ -42,19 +42,9 @@
           <div><span id="focus-score-label">人民币等值（估算）</span><strong id="focus-score">—</strong><small id="focus-source"></small></div>
           <div><span>分数更新时间</span><strong id="focus-updated">等待数据</strong></div>
         </div>
-        <section class="next-gap" aria-labelledby="next-gap-heading">
-          <div class="next-gap-content"><h3 id="next-gap-heading">与下一名的参考差额</h3><p id="next-name">等待榜单数据…</p><small id="next-updated"></small></div>
-          <div class="next-gap-value"><strong id="next-difference">—</strong><span id="next-state">等待计算</span></div>
-        </section>
-        <p class="next-gap-note">这里按“尹妹 − 官方下一名”计算。模型差额仅为估计，不代表已取得官方真实分差。</p>
         <p class="focus-state" id="focus-state">正在查找尹妹的排名…</p>
-        <div class="gap-table-wrap">
-          <table class="gap-table" aria-label="尹妹与排名在前主播的分数差值">
-            <thead><tr><th scope="col">官方排名</th><th scope="col">主播</th><th scope="col">参考差额（元）</th></tr></thead>
-            <tbody id="focus-gaps"></tbody>
-          </table>
-        </div>
-        <p class="focus-note">差额 = 对方金额 − 尹妹金额。优先使用双方官方分数，其次使用双方模型估算；模型未就绪时使用双方公开合计。每次比较使用同一种口径。</p>
+        <div id="focus-gaps" class="focus-gap-list" aria-label="尹妹与前方主播和下一名的差额" aria-live="polite"></div>
+        <p class="focus-note">与前方主播的差额 = 对方 − 尹妹；与下一名的差额 = 尹妹 − 对方。优先使用双方官方分数，其次使用双方模型估算；模型未就绪时使用双方公开合计。模型差额仅为估计，不代表已取得官方真实分差。</p>
       </section>
 
       <section class="summary" aria-label="榜单概况">
