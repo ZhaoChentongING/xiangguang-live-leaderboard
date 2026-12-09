@@ -22,12 +22,17 @@
       <section class="hero">
         <p class="eyebrow">听潮阁 · 2026 嘉年华</p>
         <h1>追光前二十，<em>关注尹妹。</em></h1>
-        <p class="hero-copy">名次直接采用抖音官方排名。隐藏的官方总分无法核实，下方金额由公开贡献列表折算，仅供参考，可能与官方排名顺序不同。</p>
+        <p class="hero-copy">官方前 20 名，累计贡献金额持续估算。合并历史贡献记录，估算未展示的尾部贡献，并用官方名次筛选候选模型。</p>
         <div class="hero-meta">
           <div><span>榜单更新</span><strong id="rank-updated">等待数据</strong></div>
           <div><span>贡献计算</span><strong id="estimate-status">等待开始</strong></div>
           <button id="share-button" type="button">复制此页链接 <span aria-hidden="true">↗</span></button>
         </div>
+      </section>
+
+      <section class="revenue-total" aria-label="前二十名累计金额估算">
+        <div><p class="eyebrow">前 20 名合计 · 模型估算</p><strong id="total-revenue">模型计算中…</strong></div>
+        <div><span id="total-range">等待前 20 名采集完成</span><small>人民币礼物面值等值；候选范围反映所试模型的差异，实际值可能超出。</small></div>
       </section>
 
       <section class="focus-panel" aria-labelledby="focus-heading">
@@ -41,7 +46,7 @@
           <div class="next-gap-content"><h3 id="next-gap-heading">与下一名的参考差额</h3><p id="next-name">等待榜单数据…</p><small id="next-updated"></small></div>
           <div class="next-gap-value"><strong id="next-difference">—</strong><span id="next-state">等待计算</span></div>
         </section>
-        <p class="next-gap-note">这里按“尹妹 − 官方下一名”计算，正值表示尹妹的参考金额较高；公开合计差额不代表官方排名分差。</p>
+        <p class="next-gap-note">这里按“尹妹 − 官方下一名”计算。模型差额仅为估计，不代表已取得官方真实分差。</p>
         <p class="focus-state" id="focus-state">正在查找尹妹的排名…</p>
         <div class="gap-table-wrap">
           <table class="gap-table" aria-label="尹妹与排名在前主播的分数差值">
@@ -49,13 +54,13 @@
             <tbody id="focus-gaps"></tbody>
           </table>
         </div>
-        <p class="focus-note">参考差额 = 对方金额 − 尹妹金额。双方官方分数均公开时比较官方分数，否则比较公开贡献合计。公开列表的正负差额不代表官方排名分差；列表可能不完整，采集时间也可能不同。</p>
+        <p class="focus-note">差额 = 对方金额 − 尹妹金额。优先使用双方官方分数，其次使用双方模型估算；模型未就绪时使用双方公开合计。每次比较使用同一种口径。</p>
       </section>
 
       <section class="summary" aria-label="榜单概况">
         <div><span>当前展示 · 前 20 名</span><strong id="total-count">—</strong><small>位主播</small></div>
         <div><span>官方可见分数</span><strong id="direct-count">—</strong><small>位主播</small></div>
-        <div><span>公开合计已采集</span><strong id="estimated-count">—</strong><small>位主播</small></div>
+        <div><span>已形成金额估算</span><strong id="estimated-count">—</strong><small>位主播</small></div>
       </section>
 
       <section class="board" aria-labelledby="board-title">
@@ -66,14 +71,14 @@
           </div>
           <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索主播" autocomplete="off" aria-label="搜索主播"></label>
         </div>
-        <div class="board-legend"><span>排名按官方总榜 · 参考金额不参与排序</span><span><i class="legend-dot official"></i>官方分数折算</span><span><i class="legend-dot estimate"></i>公开合计参考</span></div>
+        <div class="board-legend"><span>排名按官方总榜 · 名次参与模型筛选</span><span><i class="legend-dot official"></i>官方分数折算</span><span><i class="legend-dot estimate"></i>累计金额模型估算</span></div>
         <p id="rank-warning" class="rank-warning" role="status" hidden></p>
         <div id="rows" class="rows" aria-live="polite"><p class="empty">正在加载榜单…</p></div>
       </section>
 
       <aside class="method">
         <div class="method-icon">i</div>
-        <div><h2>关于这些金额</h2><p>本页为非官方整理。名次直接读取官方总榜。官方隐藏总分时，展示的是可见贡献者列表的合计，覆盖范围未经核实；即使已读完全部可见分页，也不能认定是官方总分，因此参考金额可能不按官方名次递减，不能据此推算冲榜所需金额。<a href="https://v.douyin.com/UiPP3I4uGh4/" target="_blank" rel="noopener noreferrer">活动规则</a>写明：1 声浪值 = 100 音浪 = 100 点赞，点赞贡献上限为 100 声浪值。本页按 10 音浪约合 1 元的参考礼物面值折算，即 1 声浪值约合 10 元。金额含点赞积分的等值，未扣除分成，不能视为实际支付流水或主播到手收益。请以活动方和平台实际账单为准。</p></div>
+        <div><h2>这些估算如何得到</h2><p>本页为非官方整理。贡献榜约展示 2,000 人，因此先按贡献者去重保留历次累计记录，再用贡献分布估算缺失尾部。通过留出一段已知贡献检验预测能力，从多种模型和取样范围中选择组合，并要求组合符合官方名次。历史补回部分已经包含在缺失尾部中，不重复相加。候选范围是能够满足名次的模型结果范围，属于模型差异范围，不是统计置信区间，也不是确定上下限。名次已参与计算，金额顺序一致不能证明还原了官方总分。<a href="https://v.douyin.com/UiPP3I4uGh4/" target="_blank" rel="noopener noreferrer">活动规则</a>写明 1 声浪值 = 100 音浪，另有最多 100 声浪值的点赞积分。本页按 10 音浪约合 1 元面值折算，金额含点赞积分等值，未扣分成，不能视为实付流水或主播到手收益。</p></div>
       </aside>
     </main>
 

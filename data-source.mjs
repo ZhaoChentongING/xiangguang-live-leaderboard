@@ -1,3 +1,5 @@
+import { contributorKey } from './history.mjs';
+
 export const TOP_COUNT = 20;
 export const REFRESH_INTERVAL_MS = 60_000;
 export const FOCUS_MEMBER = '4116213147109048';
@@ -47,6 +49,7 @@ export async function fetchRankings() {
 
 export async function sumContributors(member) {
   const seen = new Set();
+  const contributors = [];
   let cents = 0;
   let pages = 0;
   let duplicates = 0;
@@ -56,6 +59,7 @@ export async function sumContributors(member) {
       `contributor_list?page_num=${++pages}&page_size=200&member=${encodeURIComponent(member)}`,
     );
     const list = data?.rank_list || [];
+    const observedAt = Date.now();
     for (const item of list) {
       const contributor = item.rank_info?.member;
       if (!contributor || !Number.isFinite(Number(item.rank_info?.score))) {
@@ -66,7 +70,10 @@ export async function sumContributors(member) {
         continue;
       }
       seen.add(contributor);
-      cents += Math.round(Number(item.rank_info.score) * 100);
+      const amount = Math.round(Number(item.rank_info.score) * 100);
+      cents += amount;
+      contributors.push({ key: contributorKey(member, String(contributor)), cents: amount,
+        rank: item.rank_info.rank, observedAt });
     }
     more = Boolean(data.has_more);
     if (more && list.length === 0) throw new Error('贡献者分页返回空结果');
@@ -81,15 +88,17 @@ export async function sumContributors(member) {
     totalVerified: false,
     possibleVisibilityLimit: seen.size >= 2000,
     updatedAt: new Date().toISOString(),
+    contributors,
   };
 }
 
-export function toPublicRows(rankings, estimates) {
+export function toPublicRows(rankings, estimates, models = {}) {
   return rankings.filter(item => item.rank <= TOP_COUNT).map(({ member, ...item }) => ({
     ...item,
     isFocus: member === FOCUS_MEMBER,
+    revenueEstimate: models[member] || null,
     contribution: estimates[member] ? {
-      ...estimates[member],
+      ...Object.fromEntries(Object.entries(estimates[member]).filter(([key]) => key !== 'contributors')),
       totalVerified: false,
       possibleVisibilityLimit: estimates[member].count >= 2000,
     } : null,

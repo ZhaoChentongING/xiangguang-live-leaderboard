@@ -77,10 +77,14 @@
 .next-gap-value strong{display:block;color:#f4d398;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .next-gap-value span{display:block;color:#b9a486;font-size:11px;line-height:1.7;margin-top:6px}
 .next-gap-note{font-size:10px;line-height:1.8;color:#ab987c;margin:10px 0 0}
+.revenue-total{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 28px;margin-bottom:24px;border:1px solid #d8b87c55;border-radius:16px;background:#d8b87c0d}
+.revenue-total .eyebrow{margin-bottom:10px;font-size:11px}.revenue-total strong{font-size:32px;color:#f4d398;font-variant-numeric:tabular-nums}.revenue-total>div:last-child{max-width:430px;font-size:13px;color:#d6bd96;line-height:1.8}.revenue-total small{display:block;color:#a9957d;font-size:11px;margin-top:7px}.score .model-range{color:#d7b67d}
+.hero h1 em{display:inline-block}
 .rank-row.value-conflict{border-color:#bf8f4d77}
 .score .conflict-note{color:#e7b676}
 @media(max-width:720px){
   .next-gap{display:block;padding:16px 14px}
   .next-gap-value{text-align:left;margin-top:12px}
   .next-gap-value strong{font-size:23px}
+  .revenue-total{display:block;padding:20px 16px;margin-bottom:18px}.revenue-total strong{font-size:27px}.revenue-total>div:last-child{margin-top:12px;font-size:12px}.score .model-range{white-space:normal;overflow-wrap:anywhere}
 }

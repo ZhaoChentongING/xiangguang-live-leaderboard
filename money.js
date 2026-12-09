@@ -22,3 +22,10 @@ export function formatRmb(score, signed = false) {
   if (!signed || amount === 0) return currency.format(amount);
   return `${amount > 0 ? '+' : '−'}${currency.format(Math.abs(amount))}`;
 }
+
+export function formatModelRmb(score, signed = false) {
+  const amount = toCny(score);
+  if (amount === null) return '—';
+  const sign = signed && amount !== 0 ? amount > 0 ? '+' : '−' : amount < 0 ? '−' : '';
+  return `${sign}${(Math.abs(amount)/10_000).toLocaleString('zh-CN',{ minimumFractionDigits:1,maximumFractionDigits:1 })} 万元`;
+}

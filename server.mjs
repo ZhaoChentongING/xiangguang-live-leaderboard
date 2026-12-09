@@ -3,6 +3,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { delay, fetchRankings, sumContributors, toPublicRows, TOP_COUNT, REFRESH_INTERVAL_MS, FOCUS_MEMBER } from './data-source.mjs';
+import { emptyHistory, mergeHistory, recordContributions, fetchHistory, HISTORY_URL } from './history.mjs';
+import { estimateRankings } from './estimator.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || process.env.LEADERBOARD_PORT || 4173);
@@ -18,7 +20,13 @@ const state = {
   estimateCycleAt: null,
   cycle: { running: false, done: 0, total: 0 },
   errors: [],
+  history: emptyHistory(),
+  model: { byMember: {}, aggregate: null },
 };
+
+function refreshModels() {
+  state.model = estimateRankings(state.rankings,state.estimates,state.history);
+}
 
 async function loadCache() {
   try {
@@ -27,9 +35,27 @@ async function loadCache() {
     state.estimates = old.estimates || {};
     state.officialUpdatedAt = old.officialUpdatedAt || null;
     state.estimateCycleAt = old.estimateCycleAt || null;
+    if (old.history) mergeHistory(state.history,old.history);
   } catch {
     // The first run starts with an empty cache.
   }
+  try {
+    mergeHistory(state.history,JSON.parse(await readFile(path.join(root,'history-seed.json'),'utf8')));
+  } catch (error) { console.error('History seed:',error.message); }
+  await refreshRemoteHistory();
+  refreshModels();
+}
+
+let historyLoading = false;
+async function refreshRemoteHistory() {
+  if (historyLoading) return;
+  historyLoading = true;
+  try {
+    mergeHistory(state.history,await fetchHistory(HISTORY_URL));
+    refreshModels();
+  } catch (error) {
+    console.warn('Remote history unavailable; retaining local history:',error.message);
+  } finally { historyLoading = false; }
 }
 
 let saving = Promise.resolve();
@@ -39,6 +65,7 @@ function saveCache() {
     estimates: state.estimates,
     officialUpdatedAt: state.officialUpdatedAt,
     estimateCycleAt: state.estimateCycleAt,
+    history: state.history,
   });
   saving = saving.then(() => writeFile(cachePath, snapshot, 'utf8')).catch(error => {
     console.error('Cache save failed:', error.message);
@@ -53,6 +80,7 @@ async function refreshOfficial() {
   try {
     state.rankings = await fetchRankings();
     state.officialUpdatedAt = new Date().toISOString();
+    refreshModels();
     state.errors = [];
     await saveCache();
     console.log(`Official ranks updated: ${state.rankings.length}`);
@@ -77,6 +105,7 @@ async function refreshContributions() {
       try {
         const estimate = await sumContributors(item.member);
         state.estimates[item.member] = estimate;
+        recordContributions(state.history,item.member,estimate);
         if (estimate.duplicates) {
           console.warn(`${item.name}: ${estimate.duplicates} duplicate contributor rows`);
         }
@@ -94,6 +123,7 @@ async function refreshContributions() {
   await Promise.all(Array.from({ length: workers }, () => worker()));
   state.estimateCycleAt = new Date().toISOString();
   state.cycle.running = false;
+  refreshModels();
   await saveCache();
   console.log(`Contribution cycle done: ${state.cycle.done}/${state.cycle.total}`);
 }
@@ -119,7 +149,8 @@ function publicState() {
     estimateCycleAt: state.estimateCycleAt,
     cycle: state.cycle,
     errors: state.errors,
-    rows: toPublicRows(state.rankings, state.estimates),
+    total: state.model.aggregate,
+    rows: toPublicRows(state.rankings, state.estimates, state.model.byMember),
   };
 }
 
@@ -137,6 +168,11 @@ createServer(async (request, response) => {
     return;
   }
   const pathname = new URL(request.url, 'http://localhost').pathname;
+  if (pathname === '/contributor-history.json') {
+    response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(JSON.stringify(state.history));
+    return;
+  }
   if (pathname === '/api/leaderboard' || pathname === '/leaderboard.json') {
     response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(publicState()));
@@ -157,4 +193,5 @@ createServer(async (request, response) => {
   console.log(`Leaderboard ready at http://${host}:${port}`);
   void loadCache().then(refreshOfficial).then(contributionLoop);
   setInterval(() => void refreshOfficial(), officialIntervalMs);
+  setInterval(() => void refreshRemoteHistory().then(saveCache),300_000);
 });

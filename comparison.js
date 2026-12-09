@@ -7,7 +7,8 @@ function available(value) {
 }
 
 export function displayScore(row) {
-  return available(row.officialScore) ? row.officialScore : row.contribution?.value;
+  return available(row.officialScore) ? row.officialScore
+    : available(row.revenueEstimate?.value) ? row.revenueEstimate.value : row.contribution?.value;
 }
 
 export function referenceOrderingConflicts(rows) {
@@ -27,9 +28,10 @@ export function referenceOrderingConflicts(rows) {
 
 function comparePair(row, target, focusFirst = false) {
   const official = available(row.officialScore) && available(target.officialScore);
-  const basis = official ? 'official' : 'contribution';
-  const otherValue = official ? row.officialScore : row.contribution?.value;
-  const targetValue = official ? target.officialScore : target.contribution?.value;
+  const modeled = !official && available(row.revenueEstimate?.value) && available(target.revenueEstimate?.value);
+  const basis = official ? 'official' : modeled ? 'model' : 'contribution';
+  const otherValue = official ? row.officialScore : modeled ? row.revenueEstimate.value : row.contribution?.value;
+  const targetValue = official ? target.officialScore : modeled ? target.revenueEstimate.value : target.contribution?.value;
   const difference = available(otherValue) && available(targetValue)
     ? (focusFirst
       ? Math.round(targetValue * 100) - Math.round(otherValue * 100)
@@ -39,7 +41,11 @@ function comparePair(row, target, focusFirst = false) {
     row.contribution?.complete !== true || target.contribution?.complete !== true ||
     Boolean(row.contribution?.error || target.contribution?.error)
   );
-  return { row, basis, difference, incomplete, estimated: !official };
+  const differenceRange = modeled ? {
+    lower: Math.max(0, focusFirst ? target.revenueEstimate.lower-row.revenueEstimate.upper : row.revenueEstimate.lower-target.revenueEstimate.upper),
+    upper: Math.max(0, focusFirst ? target.revenueEstimate.upper-row.revenueEstimate.lower : row.revenueEstimate.upper-target.revenueEstimate.lower),
+  } : null;
+  return { row, basis, difference, differenceRange, incomplete, estimated: !official };
 }
 
 export function compareWithFocus(rows) {

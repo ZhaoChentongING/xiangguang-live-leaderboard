@@ -29,7 +29,16 @@ jobs:
         with:
           node-version: '22'
       - run: npm run check && npm test
+      - uses: actions/cache/restore@v4
+        with:
+          path: .history-cache.json
+          key: contributor-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: contributor-history-v1-
       - run: node scripts/build-static.mjs
+      - uses: actions/cache/save@v4
+        with:
+          path: .history-cache.json
+          key: contributor-history-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
