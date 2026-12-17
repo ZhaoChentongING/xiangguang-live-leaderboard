@@ -1,4 +1,4 @@
-import { compareWithFocus, displayScore, isFocus, referenceOrderingConflicts } from './comparison.js';
+import { compareWithFocus, displayScore, historicalRecord, historicalTotal, isFocus, referenceOrderingConflicts } from './comparison.js?v=history1';
 import { formatRmb, formatModelRmb } from './money.js';
 
 const rowsNode = document.getElementById('rows');
@@ -6,7 +6,13 @@ const searchNode = document.getElementById('search');
 let current = { rows: [], updatedAt: null, cycle: { running: false, done: 0, total: 0 } };
 
 const number = value => Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const time = iso => iso ? new Date(iso).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '等待数据';
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const dated = iso => dateFormat.format(new Date(iso));
+const time = iso => iso ? new Date(iso).toLocaleTimeString('zh-CN', {
+  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+}) : '等待数据';
 const basisLabel = basis => basis === 'official' ? '官方分数折算' : basis === 'model' ? '模型估算' : '公开合计参考';
 const amount = (value, basis, signed = false) => basis === 'model' ? formatModelRmb(value,signed) : formatRmb(value,signed);
 const modelRange = estimate => `${formatModelRmb(estimate.lower)}—${formatModelRmb(estimate.upper)}`;
@@ -42,12 +48,20 @@ function renderRows() {
     const modeled = !isOfficial && Number.isFinite(row.revenueEstimate?.value);
     const value = displayScore(row);
     const score = make('div', 'score');
-    score.append(make('strong', '', value === undefined ? '计算中…' : `${isOfficial ? '' : '约 '}${modeled ? formatModelRmb(value) : formatRmb(value)}`));
-    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数折算' : modeled ? '模型估算' : '公开合计参考'));
-    if (value !== undefined) {
-      const count = !isOfficial && row.contribution?.count ? ` · 可见 ${row.contribution.count} 人` : '';
-      score.append(make('small', 'source-score', `${isOfficial ? '官方声浪值' : '当次公开贡献'} ${number(isOfficial ? value : row.contribution?.value)}${count}`));
+    if (value === undefined) {
+      const record = historicalRecord(row);
+      score.append(make('strong', '', record ? formatModelRmb(record.value) : '暂无金额'));
+      score.append(make('span', 'tag tag-estimate', record ? '历史记录' : '明细缺失'));
+      if (record) score.append(make('small', 'source-warning', `截至 ${dated(record.updatedAt)} · ${record.count} 人`));
+      score.append(make('small', 'source-score', `官方仅显示 ${row.display || '未公开'}`));
+      card.append(rank, info, score);
+      fragment.append(card);
+      continue;
     }
+    score.append(make('strong', '', `${isOfficial ? '' : '约 '}${modeled ? formatModelRmb(value) : formatRmb(value)}`));
+    score.append(make('span', isOfficial ? 'tag tag-official' : 'tag tag-estimate', isOfficial ? '官方分数折算' : modeled ? '模型估算' : '公开合计参考'));
+    const count = !isOfficial && row.contribution?.count ? ` · 可见 ${row.contribution.count} 人` : '';
+    score.append(make('small', 'source-score', `${isOfficial ? '官方声浪值' : '当次公开贡献'} ${number(isOfficial ? value : row.contribution?.value)}${count}`));
     if (modeled) {
       score.append(make('small','model-range',`候选范围 ${modelRange(row.revenueEstimate)}`));
       const recorded = row.revenueEstimate.recorded;
@@ -57,7 +71,7 @@ function renderRows() {
     if (conflictedRanks.has(row.rank)) score.append(make('small', 'source-warning conflict-note', '公开合计低于后位主播，官方总额待核实'));
     if (!isOfficial && row.contribution?.updatedAt) {
       const suffix = row.contribution.complete ? '' : ' · 数据波动';
-      score.append(make('small', '', `${time(row.contribution.updatedAt)} 更新${suffix}`));
+      score.append(make('small', '', `${dated(modeled ? row.revenueEstimate.updatedAt : row.contribution.updatedAt)} 更新${suffix}`));
     }
     card.append(rank, info, score);
     fragment.append(card);
@@ -92,13 +106,19 @@ function makeGapCard(target, comparison, next = false) {
   }
   const { row, difference, differenceRange, estimated, incomplete, basis } = comparison;
   name.textContent = `官方第 ${row.rank} 名 · ${row.name}`;
-  value.textContent = difference === null ? '等待计算' : `${estimated ? '约 ' : ''}${amount(difference,basis,true)}`;
+  if (difference === null) {
+    value.textContent = '暂无法计算';
+    status.textContent = '缺少同期明细';
+    const record = historicalRecord(row);
+    updated.textContent = record ? `对方历史记录 ${formatModelRmb(record.value)} · ${dated(record.updatedAt)}` : '';
+    return card;
+  }
+  value.textContent = `${estimated ? '约 ' : ''}${amount(difference,basis,true)}`;
   const label = basisLabel(basis);
   const relationship = next
     ? difference > 0 ? '高于下一名' : difference < 0 ? '低于下一名' : '相同'
     : difference > 0 ? '低于前方主播' : difference < 0 ? '高于前方主播' : '相同';
-  status.textContent = difference === null ? '双方可比较数据尚未齐全'
-    : `${label}${relationship}${incomplete ? ' · 采集有波动' : ''}`;
+  status.textContent = `${label}${relationship}${incomplete ? ' · 采集有波动' : ''}`;
   const sampledAt = row => basis === 'model' ? row.revenueEstimate?.updatedAt : row.contribution?.updatedAt;
   updated.textContent = basis === 'official' ? `官方分数 · ${time(current.updatedAt)} 更新`
     : `尹妹 ${time(sampledAt(target))} · 对方 ${time(sampledAt(row))}`;
@@ -125,39 +145,62 @@ function renderFocus() {
   const official = target.officialScore !== null && Number.isFinite(target.officialScore);
   const modeled = !official && Number.isFinite(target.revenueEstimate?.value);
   const value = displayScore(target);
+  const record = historicalRecord(target);
   document.getElementById('focus-heading').textContent = target.name;
   document.getElementById('focus-rank').textContent = `第 ${target.rank} 名`;
-  document.getElementById('focus-score').textContent = value === undefined ? '计算中…' : `${official ? '' : '约 '}${modeled ? formatModelRmb(value) : formatRmb(value)}`;
-  document.getElementById('focus-score-label').textContent = official ? '官方分数折算' : modeled ? '累计贡献金额估算' : '公开合计参考（元）';
-  document.getElementById('focus-source').textContent = value === undefined ? '' : modeled
+  document.getElementById('focus-score').textContent = record ? formatModelRmb(record.value)
+    : value === undefined ? '暂无金额' : `${official ? '' : '约 '}${modeled ? formatModelRmb(value) : formatRmb(value)}`;
+  document.getElementById('focus-score-label').textContent = record ? '历史公开记录 · 非实时'
+    : official ? '官方分数折算' : modeled ? '累计贡献金额估算' : '公开合计参考（元）';
+  document.getElementById('focus-source').textContent = record ? `截至 ${dated(record.updatedAt)} · 已记录 ${record.count} 人`
+    : value === undefined ? '暂无公开明细' : modeled
     ? `候选范围 ${modelRange(target.revenueEstimate)} · 历史已记录 ${formatRmb(target.revenueEstimate.recorded.value)}`
     : `${official ? '官方声浪值' : '公开贡献合计'} ${number(value)}`;
-  document.getElementById('focus-updated').textContent = time(official ? current.updatedAt : target.contribution?.updatedAt);
+  const sourceAt = record?.updatedAt || (official ? current.updatedAt : modeled ? target.revenueEstimate.updatedAt : target.contribution?.updatedAt);
+  document.getElementById('focus-updated').textContent = sourceAt && (value !== undefined || record) ? dated(sourceAt) : '—';
   state.textContent = comparisons.length
     ? `当前有 ${comparisons.length} 位主播排在尹妹前面。`
     : '尹妹当前排名第一，前方没有主播。';
-  if (modeled) state.textContent += ' 差额同样采用模型估算，候选范围可能重叠。';
+  if (value === undefined) state.textContent += ' 暂无最新贡献明细，历史记录不用于计算当前差额。';
+  else if (modeled) state.textContent += ' 差额同样采用模型估算，候选范围可能重叠。';
   else if (comparisons.some(item => item.estimated) || nextComparison?.estimated) state.textContent += ' 参考差额来自公开列表，官方排名分差未知。';
-  if (target.contribution?.error && !official) state.textContent += ' 尹妹贡献合计刷新失败，显示上次结果。';
   for (const comparison of comparisons) gaps.append(makeGapCard(target,comparison));
   gaps.append(makeGapCard(target,nextComparison,true));
 }
 
 function render() {
   const total = current.total;
-  document.getElementById('total-revenue').textContent = total ? `约 ${formatModelRmb(total.value)}` : '模型计算中…';
-  document.getElementById('total-range').textContent = total ? `候选模型范围 ${modelRange(total)}` : '等待前 20 名采集完成';
-  document.getElementById('rank-updated').textContent = time(current.updatedAt);
+  const history = historicalTotal(current.rows);
+  const recordedCount = current.rows.filter(historicalRecord).length;
+  const missing = current.rows.filter(row => displayScore(row) === undefined).length;
+  const pending = !current.estimateCycleAt && !total;
+  const message = document.getElementById('data-note');
+  message.classList.toggle('missing', missing > 0 && !pending);
+  message.textContent = pending ? '正在核对官方排名和公开贡献明细…'
+    : missing ? `${missing} 位主播暂缺最新贡献明细。排名按抖音原榜展示，历史金额仅供参考，不能用于判断当前名次或分差。`
+    : '排名来自抖音原榜。金额按公开贡献和历史记录估算，所有时间均为北京时间。';
+  document.getElementById('total-label').textContent = history ? '当前前 20 名 · 历史公开记录合计'
+    : total ? '前 20 名合计 · 模型估算' : '前 20 名合计';
+  document.getElementById('total-revenue').textContent = total ? `约 ${formatModelRmb(total.value)}`
+    : history ? formatModelRmb(history.value) : pending ? '正在加载…' : '暂无法估算';
+  document.getElementById('total-range').textContent = total ? `候选模型范围 ${modelRange(total)}`
+    : history ? `最后记录于北京时间 ${dated(history.firstAt)} 至 ${dated(history.lastAt)}`
+    : pending ? '正在采集公开贡献' : '缺少可用于合计的同期估算';
+  document.getElementById('total-note').textContent = history ? '仅合计历次可见的去重记录，未补算缺失贡献，不代表当前流水。金额按人民币礼物面值折算。'
+    : '金额按人民币礼物面值折算。候选范围反映模型差异，实际值可能超出。';
+  document.getElementById('rank-updated').textContent = current.updatedAt ? dated(current.updatedAt) : '等待数据';
   document.getElementById('total-count').textContent = String(current.rows.length || '—');
   document.getElementById('direct-count').textContent = String(current.rows.filter(row => Number.isFinite(row.officialScore)).length);
-  document.getElementById('estimated-count').textContent = String(current.rows.filter(row => Number.isFinite(row.revenueEstimate?.value)).length);
-  document.getElementById('estimate-status').textContent = current.cycle.running
-    ? `${current.cycle.done} / ${current.cycle.total} 位已更新`
+  document.getElementById('estimate-label').textContent = recordedCount ? '显示历史记录' : '已形成金额估算';
+  document.getElementById('estimated-count').textContent = String(recordedCount || current.rows.filter(row => Number.isFinite(row.revenueEstimate?.value)).length);
+  document.getElementById('estimate-status').textContent = !pending && missing ? '明细暂缺'
+    : current.cycle.running ? `${current.cycle.done} / ${current.cycle.total} 位已检查`
     : current.estimateCycleAt ? `${time(current.estimateCycleAt)} 完成` : '准备计算';
-  const error = current.errors?.[0];
+  const error = current.errors?.find(text => text.startsWith('榜单刷新失败'));
   const age = current.updatedAt ? Date.now() - new Date(current.updatedAt).getTime() : 0;
   const stale = age > Math.max(180_000, 2 * (current.refreshIntervalMs || 300_000));
-  document.getElementById('status-text').textContent = error || (stale ? '数据暂未刷新，请留意更新时间' : current.updatedAt ? '榜单已连接' : '正在连接榜单');
+  document.getElementById('status-text').textContent = (error || stale) ? '排名待刷新'
+    : !pending && missing ? '金额待更新' : current.updatedAt ? '榜单已连接' : '正在连接榜单';
   document.getElementById('refresh-note').textContent = current.refreshIntervalMs === 60_000
     ? '官方排名每分钟更新 · 贡献合计每分钟发起一轮，耗时以各项时间为准'
     : '云端约每 5 分钟更新 · 页面每分钟检查';
@@ -179,6 +222,9 @@ async function poll() {
     render();
   } catch {
     document.getElementById('status-text').textContent = '连接中断，正在重试';
+  } finally {
+    // Free instances may be serving requests before the first scan finishes.
+    setTimeout(poll, current.estimateCycleAt ? 60_000 : 5_000);
   }
 }
 
@@ -194,4 +240,3 @@ document.getElementById('share-button').addEventListener('click', async event =>
 });
 
 void poll();
-setInterval(poll, 60_000);

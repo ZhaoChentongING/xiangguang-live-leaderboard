@@ -37,7 +37,7 @@ export async function fetchRankings() {
     rank: item.rank_info.rank,
     name: item.rank_info.element_info.nick_name,
     member: String(item.rank_info.member),
-    officialScore: item.extra?.blurInfo?.score_show?.blur_type === 2
+    officialScore: Number(item.extra?.blurInfo?.score_show?.blur_type) === 2
       ? null : item.rank_info.score,
     display: item.extra?.blurInfo?.score_show?.blur_score || '',
   })).filter(item => item.rank >= 1 && item.rank <= TOP_COUNT).sort((a, b) => a.rank - b.rank);
@@ -58,11 +58,16 @@ export async function sumContributors(member) {
     const data = await fetchData(
       `contributor_list?page_num=${++pages}&page_size=200&member=${encodeURIComponent(member)}`,
     );
-    const list = data?.rank_list || [];
+    const list = data?.rank_list;
+    // A success response can omit rank_list, even on the first or last page.
+    if (!Array.isArray(list) || !list.length) throw new Error('暂未返回公开贡献明细');
     const observedAt = Date.now();
     for (const item of list) {
       const contributor = item.rank_info?.member;
-      if (!contributor || !Number.isFinite(Number(item.rank_info?.score))) {
+      const score = item.rank_info?.score;
+      if (!contributor || (typeof score !== 'number' && typeof score !== 'string') ||
+          String(score).trim() === '' || !Number.isFinite(Number(score)) || Number(score) < 0 ||
+          Number(item.extra?.blurInfo?.score_show?.blur_type) === 2) {
         throw new Error('贡献者分数格式异常');
       }
       if (seen.has(contributor)) {
@@ -70,14 +75,14 @@ export async function sumContributors(member) {
         continue;
       }
       seen.add(contributor);
-      const amount = Math.round(Number(item.rank_info.score) * 100);
+      const amount = Math.round(Number(score) * 100);
       cents += amount;
       contributors.push({ key: contributorKey(member, String(contributor)), cents: amount,
         rank: item.rank_info.rank, observedAt });
     }
     more = Boolean(data.has_more);
-    if (more && list.length === 0) throw new Error('贡献者分页返回空结果');
   }
+  if (cents === 0) throw new Error('未取得有效的公开贡献分数');
   return {
     value: cents / 100,
     count: seen.size,
@@ -97,7 +102,7 @@ export function toPublicRows(rankings, estimates, models = {}) {
     ...item,
     isFocus: member === FOCUS_MEMBER,
     revenueEstimate: models[member] || null,
-    contribution: estimates[member] ? {
+    contribution: estimates[member]?.count > 0 && estimates[member].value > 0 && !estimates[member].error ? {
       ...Object.fromEntries(Object.entries(estimates[member]).filter(([key]) => key !== 'contributors')),
       totalVerified: false,
       possibleVisibilityLimit: estimates[member].count >= 2000,

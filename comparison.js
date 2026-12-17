@@ -6,9 +6,37 @@ function available(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function publicScore(row) {
+  const scan = row.contribution;
+  // Also handle cached snapshots published before empty scans were rejected.
+  if (!scan?.error && scan?.count !== 0 && available(scan?.value) && scan.value > 0) return scan.value;
+}
+
 export function displayScore(row) {
   return available(row.officialScore) ? row.officialScore
-    : available(row.revenueEstimate?.value) ? row.revenueEstimate.value : row.contribution?.value;
+    : available(row.revenueEstimate?.value) ? row.revenueEstimate.value : publicScore(row);
+}
+
+// Historical observations are for display only. They never enter live gap math.
+export function historicalRecord(row) {
+  const record = row.revenueEstimate?.recorded;
+  if (available(displayScore(row)) || !record?.count || !available(record.value) ||
+      record.value <= 0 || !Number.isFinite(Date.parse(record.updatedAt))) return null;
+  return record;
+}
+
+export function historicalTotal(rows) {
+  if (rows.length !== 20) return null;
+  const records = rows.map(historicalRecord);
+  if (records.some(record => !record)) return null;
+  const times = records.map(record => Date.parse(record.updatedAt));
+  const start = Math.min(...times);
+  const end = Math.max(...times);
+  if (end - start > 60_000) return null;
+  return {
+    value: records.reduce((sum, record) => sum + Math.round(record.value * 100), 0) / 100,
+    firstAt: new Date(start).toISOString(), lastAt: new Date(end).toISOString(),
+  };
 }
 
 export function referenceOrderingConflicts(rows) {
@@ -30,8 +58,8 @@ function comparePair(row, target, focusFirst = false) {
   const official = available(row.officialScore) && available(target.officialScore);
   const modeled = !official && available(row.revenueEstimate?.value) && available(target.revenueEstimate?.value);
   const basis = official ? 'official' : modeled ? 'model' : 'contribution';
-  const otherValue = official ? row.officialScore : modeled ? row.revenueEstimate.value : row.contribution?.value;
-  const targetValue = official ? target.officialScore : modeled ? target.revenueEstimate.value : target.contribution?.value;
+  const otherValue = official ? row.officialScore : modeled ? row.revenueEstimate.value : publicScore(row);
+  const targetValue = official ? target.officialScore : modeled ? target.revenueEstimate.value : publicScore(target);
   const difference = available(otherValue) && available(targetValue)
     ? (focusFirst
       ? Math.round(targetValue * 100) - Math.round(otherValue * 100)

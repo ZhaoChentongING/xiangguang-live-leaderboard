@@ -1,9 +1,76 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareWithFocus, referenceOrderingConflicts } from '../comparison.js';
-import { toPublicRows } from '../data-source.mjs';
+import { compareWithFocus, referenceOrderingConflicts, displayScore, historicalRecord, historicalTotal } from '../comparison.js';
+import { toPublicRows, sumContributors } from '../data-source.mjs';
+import { emptyHistory, recordContributions } from '../history.mjs';
+import { estimateRankings } from '../estimator.mjs';
 
 const contribution = value => ({ value, complete: true, updatedAt: '2026-12-02T00:00:00Z' });
+
+function servePages(t, pages) {
+  t.mock.method(globalThis, 'fetch', async () => {
+    assert.ok(pages.length);
+    return Response.json({ statusCode: 0, message: 'success', data: JSON.stringify(pages.shift()) });
+  });
+}
+const page = (score, has_more = false) => ({
+  has_more, rank_list: [{ rank_info: { member: '654', score, rank: 1 } }],
+});
+
+test('empty success and invalid scores cannot become a zero or a partial total', async t => {
+  servePages(t, [{ selector:null, interval:0, has_more:false, extra:{} },
+    {rank_list:[],has_more:false}, page(12,true), {has_more:false}, page(0), page(null), page('')]);
+  for (let i=0; i<6; i++) await assert.rejects(sumContributors('123'), /贡献/);
+});
+
+test('missing scans retain the actual observation date, and a later scan resumes live display', async t => {
+  const ranks = [{ rank:1, member:'123', officialScore:null }];
+  const history = emptyHistory();
+  servePages(t, [page('35.25'), {has_more:false}, page(40)]);
+  const original = await sumContributors('123');
+  recordContributions(history,'123',original);
+  await assert.rejects(sumContributors('123'));
+  const missing = { '123': { error:'empty' } };
+  const model = estimateRankings(ranks,missing,history);
+  const [row] = toPublicRows(ranks,missing,model.byMember);
+  assert.equal(row.contribution,null);
+  assert.equal(row.revenueEstimate.updatedAt,null);
+  assert.equal(displayScore(row),undefined);
+  assert.equal(historicalRecord(row).updatedAt,new Date(original.contributors[0].observedAt).toISOString());
+  assert.equal(historicalRecord(row).value,35.25);
+  const resumed = await sumContributors('123');
+  const [fresh] = toPublicRows(ranks,{'123':resumed},model.byMember);
+  assert.equal(displayScore(fresh),40);
+  assert.equal(historicalRecord(fresh),null);
+});
+
+test('zero snapshots and mixed fresh/historical data cannot create focus gaps', () => {
+  const rows = [1,2,3].map(rank => ({ rank, isFocus:rank===2, officialScore:null,
+    contribution:{ ...contribution(0), count:0 }, revenueEstimate:{
+      recorded:{ value: 100, count:10, updatedAt:'2026-12-09T00:00:00Z' },
+    } }));
+  assert.equal(displayScore(rows[1]),undefined);
+  assert.equal(compareWithFocus(rows).nextComparison.difference,null);
+  rows[1].contribution = contribution(80);
+  assert.equal(compareWithFocus(rows).comparisons[0].difference,null);
+  assert.equal(compareWithFocus(rows).nextComparison.difference,null);
+  rows[0].contribution = contribution(100);
+  rows[2].contribution = contribution(60);
+  assert.equal(compareWithFocus(rows).comparisons[0].difference,20);
+  assert.equal(compareWithFocus(rows).nextComparison.difference,20);
+});
+
+test('historical aggregate requires all twenty recent records to be contemporaneous', () => {
+  const rows = Array.from({length:20}, (_,i) => ({rank:i+1,officialScore:null,
+    revenueEstimate:{recorded:{value:1.11,count:2,updatedAt:'2026-12-09T00:00:02Z'}}}));
+  assert.equal(historicalTotal(rows).value,22.2);
+  assert.equal(historicalTotal(rows.slice(1)),null);
+  rows[0].revenueEstimate.recorded.updatedAt='2026-12-08T00:00:02Z';
+  assert.equal(historicalTotal(rows),null);
+  rows[0].contribution=contribution(10);
+  assert.equal(historicalTotal(rows),null);
+  assert.equal(historicalRecord({officialScore:null}),null);
+});
 
 test('compares only higher official ranks and keeps negative contribution differences', () => {
   const result = compareWithFocus([

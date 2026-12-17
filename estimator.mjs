@@ -183,7 +183,7 @@ export function estimateRankings(rankings, contributions, history) {
         window: candidate.window, rankConstrained: true, forecastBlockError: candidate.blockError,
         official: candidate.method === 'official', totalVerified: candidate.method === 'official' } : {}),
       status: candidate ? 'estimated' : 'insufficient-model-data',
-      updatedAt: contribution?.updatedAt || null,
+      updatedAt: contribution?.error || !contribution?.count ? null : contribution.updatedAt || null,
     };
   }
   return { byMember, aggregate: selection ? {

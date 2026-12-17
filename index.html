@@ -7,7 +7,7 @@
   <meta name="description" content="向光加冕前 20 名榜单，关注尹妹的排名、分数及与前方主播的差值。">
   <title>向光加冕 · 榜单追踪</title>
   <link rel="stylesheet" href="./style.css">
-  <script src="./app.js" type="module"></script>
+  <script src="./app.js?v=history1" type="module"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -22,7 +22,7 @@
       <section class="hero">
         <p class="eyebrow">听潮阁 · 2026 嘉年华</p>
         <h1>追光前二十，<em>关注尹妹。</em></h1>
-        <p class="hero-copy">官方前 20 名，累计贡献金额持续估算。合并历史贡献记录，估算未展示的尾部贡献，并用官方名次筛选候选模型。</p>
+        <p class="hero-copy" id="data-note" role="status">正在核对官方排名和公开贡献明细…</p>
         <div class="hero-meta">
           <div><span>榜单更新</span><strong id="rank-updated">等待数据</strong></div>
           <div><span>贡献计算</span><strong id="estimate-status">等待开始</strong></div>
@@ -30,9 +30,9 @@
         </div>
       </section>
 
-      <section class="revenue-total" aria-label="前二十名累计金额估算">
-        <div><p class="eyebrow">前 20 名合计 · 模型估算</p><strong id="total-revenue">模型计算中…</strong></div>
-        <div><span id="total-range">等待前 20 名采集完成</span><small>人民币礼物面值等值；候选范围反映所试模型的差异，实际值可能超出。</small></div>
+      <section class="revenue-total" aria-labelledby="total-label">
+        <div><p class="eyebrow" id="total-label">前 20 名合计</p><strong id="total-revenue">正在加载…</strong></div>
+        <div><span id="total-range">等待前 20 名采集完成</span><small id="total-note">按人民币礼物面值折算。</small></div>
       </section>
 
       <section class="focus-panel" aria-labelledby="focus-heading">
@@ -50,7 +50,7 @@
       <section class="summary" aria-label="榜单概况">
         <div><span>当前展示 · 前 20 名</span><strong id="total-count">—</strong><small>位主播</small></div>
         <div><span>官方可见分数</span><strong id="direct-count">—</strong><small>位主播</small></div>
-        <div><span>已形成金额估算</span><strong id="estimated-count">—</strong><small>位主播</small></div>
+        <div><span id="estimate-label">已形成金额估算</span><strong id="estimated-count">—</strong><small>位主播</small></div>
       </section>
 
       <section class="board" aria-labelledby="board-title">

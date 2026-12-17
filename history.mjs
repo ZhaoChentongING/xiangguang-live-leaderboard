@@ -55,8 +55,10 @@ export function historySummary(history, member, contribution) {
   let absentCents = 0;
   let absentCount = 0;
   let oldest = Infinity;
+  let latest = 0;
   for (const [key, entry] of Object.entries(donors)) {
     cents += entry[0];
+    latest = Math.max(latest, entry[1]);
     if (!current.has(key)) {
       absentCents += entry[0];
       absentCount++;
@@ -65,6 +67,7 @@ export function historySummary(history, member, contribution) {
   }
   return {
     value: cents / 100, count: Object.keys(donors).length,
+    updatedAt: latest ? new Date(latest).toISOString() : null,
     absentValue: absentCents / 100, absentCount,
     oldestAbsentAt: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null,
   };

@@ -32,9 +32,8 @@ async function loadCache() {
   try {
     const old = JSON.parse(await readFile(cachePath, 'utf8'));
     state.rankings = (old.rankings || []).filter(item => item.rank <= TOP_COUNT);
-    state.estimates = old.estimates || {};
+    // Only reuse dated history. Cached scans can be days old after a restart.
     state.officialUpdatedAt = old.officialUpdatedAt || null;
-    state.estimateCycleAt = old.estimateCycleAt || null;
     if (old.history) mergeHistory(state.history,old.history);
   } catch {
     // The first run starts with an empty cache.
@@ -62,9 +61,7 @@ let saving = Promise.resolve();
 function saveCache() {
   const snapshot = JSON.stringify({
     rankings: state.rankings,
-    estimates: state.estimates,
     officialUpdatedAt: state.officialUpdatedAt,
-    estimateCycleAt: state.estimateCycleAt,
     history: state.history,
   });
   saving = saving.then(() => writeFile(cachePath, snapshot, 'utf8')).catch(error => {
@@ -98,34 +95,36 @@ async function refreshContributions() {
   );
   if (!tracked.length) return;
   state.cycle = { running: true, done: 0, total: tracked.length };
+  const scans = {};
   let cursor = 0;
   async function worker() {
     while (cursor < tracked.length) {
       const item = tracked[cursor++];
       try {
         const estimate = await sumContributors(item.member);
-        state.estimates[item.member] = estimate;
-        recordContributions(state.history,item.member,estimate);
+        scans[item.member] = estimate;
         if (estimate.duplicates) {
           console.warn(`${item.name}: ${estimate.duplicates} duplicate contributor rows`);
         }
       } catch (error) {
-        console.error(`${item.name}: ${error.message}`);
-        state.estimates[item.member] = {
-          ...(state.estimates[item.member] || {}),
-          error: error.message,
-        };
+        scans[item.member] = { error: error.message };
       }
       state.cycle.done++;
-      await saveCache();
     }
   }
   await Promise.all(Array.from({ length: workers }, () => worker()));
+  // Publish the batch together so gaps never mix two collection cycles.
+  for (const [member, scan] of Object.entries(scans)) {
+    if (!scan.error) recordContributions(state.history,member,scan);
+  }
+  state.estimates = scans;
   state.estimateCycleAt = new Date().toISOString();
   state.cycle.running = false;
   refreshModels();
   await saveCache();
-  console.log(`Contribution cycle done: ${state.cycle.done}/${state.cycle.total}`);
+  const failures = Object.values(scans).filter(scan => scan.error);
+  console.log(`Contribution cycle: ${state.cycle.done - failures.length}/${state.cycle.total} valid`);
+  if (failures.length) console.warn('Contribution data unavailable:', failures[0].error);
 }
 
 async function contributionLoop() {
