@@ -1,12 +1,64 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyHistory, contributorKey, recordContributions, mergeHistory, historySummary } from '../history.mjs';
+import { emptyHistory, contributorKey, recordContributions, mergeHistory, historySummary, FOCUS_MEMBER, publicFocusThresholds } from '../history.mjs';
+import { toCny } from '../money.js';
 import { fitTail, tailCandidates, selectRankedCandidates } from '../estimator.mjs';
 import { toPublicRows } from '../data-source.mjs';
 import { compareWithFocus } from '../comparison.js';
 
 const timestamp = new Date('2026-12-09T12:00:00Z').getTime();
 const donor = (id,cents,offset=0,rank=1) => ({ key: contributorKey('123',id), cents, observedAt: timestamp+offset, rank });
+
+const capturedAt = Date.parse('2026-12-15T02:32:29.304Z');
+function pairScan(when) {
+  return {complete:true,contributors:[
+    {...donor('low',30000,0,1000),observedAt:when},
+    {...donor('high',45000,0,'800'),observedAt:when-1000},
+  ]};
+}
+
+test('thresholds recover the archived pair in nominal units with the original timestamp', t => {
+  t.mock.method(Date,'now',()=>capturedAt+3600000);
+  const pair = publicFocusThresholds(emptyHistory(),{});
+  assert.deepEqual(pair,{yinlang800:40311,yinlang1000:28895,updatedAt:new Date(capturedAt).toISOString(),historical:true});
+  assert.equal(toCny(pair.yinlang800/100),4031.1);
+  assert.equal(toCny(pair.yinlang1000/100),2889.5);
+  assert.equal(toCny((pair.yinlang800-pair.yinlang1000)/100),1141.6);
+});
+
+test('thresholds use the focus ranks, survive a restart and never regress on older merges', t => {
+  const when = capturedAt+120000;
+  t.mock.method(Date,'now',()=>when);
+  const history=emptyHistory();
+  const scan=pairScan(when);
+  recordContributions(history,'123',scan);
+  assert.equal(publicFocusThresholds(history,{'123':scan}).yinlang800,40311);
+  recordContributions(history,FOCUS_MEMBER,scan);
+  const valid=publicFocusThresholds(history,{[FOCUS_MEMBER]:scan});
+  assert.deepEqual(valid,{yinlang800:45000,yinlang1000:30000,updatedAt:new Date(when).toISOString(),historical:false});
+  const restored=mergeHistory(emptyHistory(),JSON.parse(JSON.stringify(history)));
+  recordContributions(restored,FOCUS_MEMBER,pairScan(when-60000));
+  assert.deepEqual(publicFocusThresholds(restored,{}),{...valid,historical:true});
+});
+
+test('partial, duplicated, inconsistent and separated scans cannot replace a good pair', t => {
+  const when = capturedAt+120000;
+  t.mock.method(Date,'now',()=>when);
+  const history=emptyHistory();
+  const scan=pairScan(when);
+  const [low,high]=scan.contributors;
+  const prior=publicFocusThresholds(history,{});
+  for (const bad of [
+    {complete:false},{error:'no data'},{duplicates:1},{contributors:[]},
+    {contributors:[low]},{contributors:[high]},{contributors:[low,high,high]},
+    {contributors:[low,{...high,observedAt:when-61000}]},
+    {contributors:[low,{...high,cents:100}]},{contributors:[high,{...low,cents:0}]},
+  ]) {
+    const candidate={...scan,...bad};
+    recordContributions(history,FOCUS_MEMBER,candidate);
+    assert.deepEqual(publicFocusThresholds(history,{[FOCUS_MEMBER]:candidate}),prior);
+  }
+});
 
 test('history replaces cumulative scores, preserves absent people, and accepts official decreases', () => {
   const history = emptyHistory();

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { delay, fetchRankings, sumContributors, toPublicRows, TOP_COUNT, REFRESH_INTERVAL_MS, FOCUS_MEMBER } from './data-source.mjs';
-import { emptyHistory, mergeHistory, recordContributions, fetchHistory, HISTORY_URL } from './history.mjs';
+import { emptyHistory, mergeHistory, recordContributions, fetchHistory, HISTORY_URL, publicFocusThresholds } from './history.mjs';
 import { estimateRankings } from './estimator.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -149,6 +149,7 @@ function publicState() {
     cycle: state.cycle,
     errors: state.errors,
     total: state.model.aggregate,
+    focusThresholds: publicFocusThresholds(state.history, state.estimates),
     rows: toPublicRows(state.rankings, state.estimates, state.model.byMember),
   };
 }

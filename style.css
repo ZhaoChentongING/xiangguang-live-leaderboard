@@ -82,6 +82,29 @@
 .next-gap-note{font-size:10px;line-height:1.8;color:#ab987c;margin:10px 0 0}
 .focus-gap-list{display:grid;gap:14px;margin-top:16px}
 .focus-gap-list .next-gap{margin-top:0}
+.thresholds{scroll-margin-top:16px;padding:20px 0 16px;border-bottom:1px solid #ffffff1a}
+.threshold-header,.threshold-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 12px}
+.threshold-header h3,.threshold-card h4,.thresholds p{margin:0}
+.threshold-header h3{font-size:15px;color:#f6e6cf}
+.threshold-header span{font-size:11px;color:#e6c38d;background:#d8b87c12;border:1px solid #d8b87c40;border-radius:20px;padding:4px 9px}
+.threshold-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.threshold-card{padding:16px 18px;border:1px solid #d8b87c55;border-radius:12px;background:linear-gradient(115deg,#dfb16414,#dfb16405);font-variant-numeric:tabular-nums}
+.threshold-card h4{font-size:13px;font-weight:600;color:#f4dfbd}
+.threshold-card strong{display:block;margin:7px 0 9px;color:#f4d398;font-size:25px;overflow-wrap:anywhere}
+.threshold-card span{display:block;color:#ceb89c;font-size:12px;line-height:1.8}
+.threshold-meta{font-size:12px;color:#d7c3a3;font-variant-numeric:tabular-nums}
+.threshold-meta strong{font-size:15px;color:#f4d398}
+#threshold-time,.thresholds p{font-size:11px;color:#bca78b}
+.thresholds p{margin-top:8px;line-height:1.7}
+@media(max-width:520px){
+  .threshold-header h3{font-size:13px}
+  .threshold-header span{font-size:10px;padding:3px 7px}
+  .threshold-grid{gap:8px;margin:12px 0}
+  .threshold-card{padding:13px 10px}
+  .threshold-card strong{font-size:clamp(16px,5vw,22px)}
+  .threshold-card span{font-size:11px}
+  .threshold-meta strong{font-size:13px}
+}
 .revenue-total{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 28px;margin-bottom:24px;border:1px solid #d8b87c55;border-radius:16px;background:#d8b87c0d}
 .revenue-total .eyebrow{margin-bottom:10px;font-size:11px}.revenue-total strong{font-size:32px;color:#f4d398;font-variant-numeric:tabular-nums}.revenue-total>div:last-child{max-width:430px;font-size:13px;color:#d6bd96;line-height:1.8}.revenue-total small{display:block;color:#a9957d;font-size:11px;margin-top:7px}.score .model-range{color:#d7b67d}
 .hero h1 em{display:inline-block}

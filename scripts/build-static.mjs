@@ -2,7 +2,7 @@ import { copyFile, mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchRankings, sumContributors, toPublicRows, FOCUS_MEMBER } from '../data-source.mjs';
-import { emptyHistory, mergeHistory, recordContributions, fetchHistory, HISTORY_URL, RENDER_HISTORY_URL } from '../history.mjs';
+import { emptyHistory, mergeHistory, recordContributions, fetchHistory, HISTORY_URL, RENDER_HISTORY_URL, publicFocusThresholds } from '../history.mjs';
 import { estimateRankings } from '../estimator.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -51,6 +51,7 @@ const result = {
   cycle: { running: false, done, total: tracked.length },
   errors: errors.slice(0, 5),
   total: model.aggregate,
+  focusThresholds: publicFocusThresholds(history, estimates),
   rows: toPublicRows(rankings, estimates,model.byMember),
 };
 

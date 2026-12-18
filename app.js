@@ -126,7 +126,26 @@ function makeGapCard(target, comparison, next = false) {
   return card;
 }
 
+function renderThresholds() {
+  const pair = current.focusThresholds;
+  const valid = pair && Number.isSafeInteger(pair.yinlang800) && Number.isSafeInteger(pair.yinlang1000)
+    && pair.yinlang800 >= pair.yinlang1000 && pair.yinlang1000 > 0 && Number.isFinite(Date.parse(pair.updatedAt));
+  const stale = valid && Date.now() - Date.parse(pair.updatedAt) > Math.max(180_000, 2 * current.refreshIntervalMs);
+  document.getElementById('threshold-status').textContent = !valid ? '暂无同期记录'
+    : pair.historical || stale ? '历史记录 · 非实时' : '本轮采集';
+  for (const rank of [800, 1000]) {
+    const units = valid ? pair[`yinlang${rank}`] : null;
+    const prefix = `threshold-${rank}-`;
+    document.getElementById(prefix + 'cny').textContent = valid ? formatRmb(units / 100) : '—';
+    document.getElementById(prefix + 'score').textContent = valid ? `${number(units / 100)} 声浪值` : '—';
+    document.getElementById(prefix + 'yinlang').textContent = valid ? `${units.toLocaleString('zh-CN')} 音浪等值` : '—';
+  }
+  document.getElementById('threshold-gap').textContent = valid ? formatRmb((pair.yinlang800 - pair.yinlang1000) / 100) : '—';
+  document.getElementById('threshold-time').textContent = valid ? `北京时间 ${dated(pair.updatedAt)}` : '';
+}
+
 function renderFocus() {
+  renderThresholds();
   const { target, comparisons, nextComparison } = compareWithFocus(current.rows);
   const gaps = document.getElementById('focus-gaps');
   const state = document.getElementById('focus-state');
@@ -220,6 +239,10 @@ async function poll() {
     if (!response.ok) throw new Error('读取失败');
     current = await response.json();
     render();
+    if (location.hash === '#yinmei-thresholds' && !initialAnchorShown && current.focusThresholds) {
+      initialAnchorShown = true;
+      document.getElementById('yinmei-thresholds').scrollIntoView({ block: 'start' });
+    }
   } catch {
     document.getElementById('status-text').textContent = '连接中断，正在重试';
   } finally {
@@ -239,4 +262,5 @@ document.getElementById('share-button').addEventListener('click', async event =>
   }
 });
 
+let initialAnchorShown = false;
 void poll();

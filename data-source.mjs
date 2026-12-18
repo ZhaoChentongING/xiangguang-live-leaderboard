@@ -1,8 +1,8 @@
-import { contributorKey } from './history.mjs';
+import { contributorKey, FOCUS_MEMBER } from './history.mjs';
 
 export const TOP_COUNT = 20;
 export const REFRESH_INTERVAL_MS = 60_000;
-export const FOCUS_MEMBER = '4116213147109048';
+export { FOCUS_MEMBER };
 
 const base = 'https://webcast.amemv.com/magic/api/v4/MjQ3ODgxNjM0ODQ3/ranklist/MjQ3ODgxNjM0ODQ0/';
 

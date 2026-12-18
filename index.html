@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#16110e">
   <meta name="description" content="向光加冕前 20 名榜单，关注尹妹的排名、分数及与前方主播的差值。">
   <title>向光加冕 · 榜单追踪</title>
-  <link rel="stylesheet" href="./style.css">
-  <script src="./app.js?v=history1" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=thresholds1">
+  <script src="./app.js?v=thresholds1" type="module"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -42,6 +42,31 @@
           <div><span id="focus-score-label">人民币等值（估算）</span><strong id="focus-score">—</strong><small id="focus-source"></small></div>
           <div><span>分数更新时间</span><strong id="focus-updated">等待数据</strong></div>
         </div>
+        <section id="yinmei-thresholds" class="thresholds" aria-labelledby="threshold-heading">
+          <div class="threshold-header">
+            <h3 id="threshold-heading">尹妹 · 个人贡献榜门槛</h3>
+            <span id="threshold-status">加载中…</span>
+          </div>
+          <div class="threshold-grid">
+            <article class="threshold-card" aria-label="榜 800">
+              <h4>榜 800</h4>
+              <strong id="threshold-800-cny">—</strong>
+              <span id="threshold-800-score">—</span>
+              <span id="threshold-800-yinlang">—</span>
+            </article>
+            <article class="threshold-card" aria-label="榜 1000">
+              <h4>榜 1000</h4>
+              <strong id="threshold-1000-cny">—</strong>
+              <span id="threshold-1000-score">—</span>
+              <span id="threshold-1000-yinlang">—</span>
+            </article>
+          </div>
+          <div class="threshold-meta">
+            <span>两档相差 <strong id="threshold-gap">—</strong></span>
+            <span id="threshold-time"></span>
+          </div>
+          <p>按第 800、1000 名各自的声浪值折算，含点赞等积分，金额仅供参考。</p>
+        </section>
         <p class="focus-state" id="focus-state">正在查找尹妹的排名…</p>
         <div id="focus-gaps" class="focus-gap-list" aria-label="尹妹与前方主播和下一名的差额" aria-live="polite"></div>
         <p class="focus-note">与前方主播的差额 = 对方 − 尹妹；与下一名的差额 = 尹妹 − 对方。优先使用双方官方分数，其次使用双方模型估算；模型未就绪时使用双方公开合计。模型差额仅为估计，不代表已取得官方真实分差。</p>
